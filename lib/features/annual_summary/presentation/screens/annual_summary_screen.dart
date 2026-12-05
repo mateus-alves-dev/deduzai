@@ -13,6 +13,8 @@ import 'package:deduzai/features/annual_summary/presentation/widgets/refund_simu
 import 'package:deduzai/features/annual_summary/presentation/widgets/year_selector.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependents_section.dart';
 import 'package:deduzai/features/monthly_summary/presentation/screens/monthly_summary_screen.dart';
+import 'package:deduzai/features/tax_readiness/presentation/providers/tax_readiness_providers.dart';
+import 'package:deduzai/features/tax_readiness/presentation/widgets/tax_readiness_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -198,6 +200,7 @@ class _SummaryBody extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         HeroSummaryHeader(summary: summary, currency: currency),
+        TaxReadinessCard(fiscalYear: summary.fiscalYear),
         DependentsSection(fiscalYear: summary.fiscalYear),
         RefundSimulationCard(summary: summary),
         CategoryBreakdownBar(summary: summary),
@@ -271,16 +274,23 @@ class _CapWarningBanner extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
+class _EmptyState extends ConsumerWidget {
   const _EmptyState({required this.year});
 
   final int year;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final hasPendingRecurring =
+        ref
+            .watch(taxReadinessAuditProvider(year))
+            .value
+            ?.pendingRecurring
+            .isNotEmpty ??
+        false;
 
-    return Center(
+    final emptyBody = Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -302,6 +312,17 @@ class _EmptyState extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    if (!hasPendingRecurring) {
+      return emptyBody;
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: TaxReadinessCard(fiscalYear: year)),
+        SliverFillRemaining(hasScrollBody: false, child: emptyBody),
+      ],
     );
   }
 }

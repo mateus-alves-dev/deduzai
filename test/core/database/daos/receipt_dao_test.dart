@@ -165,5 +165,64 @@ void main() {
         expect(archived[1].expense.id, 'deleted-1');
       },
     );
+
+    test(
+      'watchReceiptPathsByExpenseId groups paths and emits reactively on insert',
+      () async {
+        await seedExpense('exp-1');
+        await seedExpense('exp-2');
+
+        final emissions = <Map<String, List<String>>>[];
+        final sub = db.receiptDao.watchReceiptPathsByExpenseId().listen(
+          emissions.add,
+        );
+        addTearDown(sub.cancel);
+
+        // Wait for initial empty map emission.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(emissions, isNotEmpty);
+        expect(emissions.last, isEmpty);
+
+        // Insert first receipt for exp-1.
+        await db.receiptDao.insertReceipt(
+          makeReceipt(
+            id: 'rec-1',
+            expenseId: 'exp-1',
+            localPath: '/docs/r1.jpg',
+            createdAt: DateTime(2025, 5, 10),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(emissions.last, {
+          'exp-1': ['/docs/r1.jpg'],
+        });
+
+        // Insert second receipt for exp-1 and first receipt for exp-2.
+        await db.receiptDao.insertReceipt(
+          makeReceipt(
+            id: 'rec-2',
+            expenseId: 'exp-1',
+            localPath: '/docs/r2.jpg',
+            createdAt: DateTime(2025, 5, 11),
+          ),
+        );
+        await db.receiptDao.insertReceipt(
+          makeReceipt(
+            id: 'rec-3',
+            expenseId: 'exp-2',
+            localPath: '/docs/r3.jpg',
+            createdAt: DateTime(2025, 5, 12),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(
+          emissions.last['exp-1'],
+          containsAll(['/docs/r1.jpg', '/docs/r2.jpg']),
+        );
+        expect(emissions.last['exp-1'], hasLength(2));
+        expect(emissions.last['exp-2'], ['/docs/r3.jpg']);
+      },
+    );
   });
 }
