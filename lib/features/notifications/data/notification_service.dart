@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -19,11 +20,18 @@ const _defaultDetails = NotificationDetails(
 );
 
 class NotificationService {
-  NotificationService._();
+  NotificationService._() : _plugin = FlutterLocalNotificationsPlugin();
+
+  @visibleForTesting
+  NotificationService.withPlugin(this._plugin);
 
   static final NotificationService instance = NotificationService._();
 
-  final _plugin = FlutterLocalNotificationsPlugin();
+  static const monthlyReminderBody =
+      'Você registrou gastos dedutíveis este mês? '
+      'Não esqueça consultas, exames e terapia.';
+
+  final FlutterLocalNotificationsPlugin _plugin;
 
   static Future<void> initialize({
     void Function(String payload)? onNotificationTap,
@@ -104,9 +112,7 @@ class NotificationService {
     await _plugin.zonedSchedule(
       id: _monthlyReminderId,
       title: 'DeduzAí',
-      body:
-          'Você registrou gastos dedutíveis este mês? '
-          'Não esqueça remédios, consultas e terapia.',
+      body: monthlyReminderBody,
       scheduledDate: tz.TZDateTime.from(fireAt, tz.local),
       notificationDetails: _defaultDetails,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

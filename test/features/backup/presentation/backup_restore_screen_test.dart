@@ -132,6 +132,35 @@ void main() {
       },
     );
 
+    testWidgets(
+      'displays unencrypted backup archive privacy notice before exporting',
+      (tester) async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        await tester.pumpWidget(
+          buildSubject(db: db, overrideLastBackup: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Aviso de privacidade do backup'), findsOneWidget);
+        expect(
+          find.textContaining('não é criptografado nem protegido por senha'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('dados fiscais e comprovantes sensíveis'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('local privado e confiável'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('canais públicos ou compartilhados'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('displays formatted last backup timestamp when present', (
       tester,
     ) async {
