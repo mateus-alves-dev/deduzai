@@ -8,7 +8,7 @@ In Brazil, most tax-deductible receipts—such as municipal service invoices (NF
 
 - **PDF receipt import and extraction**: Allow users to pick PDF files directly from device storage when creating an expense or attaching a receipt to an existing expense. Extract embedded PDF text first and fall back to rendering the initial page(s) to images for on-device ML Kit OCR when the PDF is a scan, feeding the resulting text through `OcrService` regex parsing (amount, emission date, CNPJ, and beneficiário) and CNPJ auto-categorization.
 - **Original PDF persistence and viewing**: Store the original unmodified PDF file in the app documents directory with `mimeType = 'application/pdf'` in the existing `Receipts` table (reusing the existing `mimeType` column without a database schema migration). Update `ReceiptViewerScreen` to render PDF receipts with page navigation and zoom, update `ArchivedReceiptsScreen` to display a PDF indicator/preview instead of failing image decoding, and pass the stored `mimeType` when sharing receipts.
-- **OS share sheet intake ("Compartilhar com DeduzAí")**: Register Android `ACTION_SEND` intent filters (for `image/*` and `application/pdf`) and an iOS Share Extension with App Group handoff so users can share an image or PDF directly from WhatsApp, Gmail, or Files into DeduzAí. Both cold-start and warm-resume share events automatically process the shared file (PDF extraction or image OCR) and navigate directly to `ExpenseFormScreen` pre-filled with the extracted fields and attached receipt.
+- **OS share sheet intake ("Compartilhar com DeduzAí")**: Register Android `ACTION_SEND` intent filters (for `image/*` and `application/pdf`) and an iOS Share Extension so users can share an image or PDF from WhatsApp, Gmail, or Files. Android opens DeduzAí from the share sheet. On iOS, the extension stages the file in the shared App Group and tells the user to open DeduzAí. On launch or return to the foreground, DeduzAí processes each file once and opens the pre-filled `ExpenseFormScreen` after the biometric lock and onboarding are cleared.
 - **Graceful error handling and limits**: Reject unsupported file types, corrupt or password-protected PDFs, and oversized files with clear Brazilian Portuguese feedback, while still allowing manual completion when text extraction yields partial or no fields.
 
 ## Capabilities
@@ -16,7 +16,7 @@ In Brazil, most tax-deductible receipts—such as municipal service invoices (NF
 ### New Capabilities
 
 - `pdf-receipt-import`: Importing PDF receipts from device storage, extracting text with rendered-page OCR fallback into `OcrResult`, storing original PDF files with `mimeType = 'application/pdf'`, and rendering/sharing PDF receipts in the receipt viewer and archived receipts gallery.
-- `system-share-intake`: Receiving single image or PDF files shared from external apps via Android `ACTION_SEND` and iOS Share Extension (cold start and warm resume), running receipt extraction, and landing directly in the pre-filled expense creation flow.
+- `system-share-intake`: Receiving image or PDF files via Android `ACTION_SEND` and the iOS Share Extension, processing them on app launch or foreground return, and opening the pre-filled expense creation flow.
 
 ### Modified Capabilities
 
@@ -38,7 +38,7 @@ In Brazil, most tax-deductible receipts—such as municipal service invoices (NF
   - `app.dart`, `bootstrap.dart`, `router.dart`: initialize share-intake stream listener, handle cold-start initial shared file and warm-resume shared files, and route to `/expenses/new` with pre-filled import data.
 - **Platform Configuration (`android/`, `ios/`)**:
   - `android/app/src/main/AndroidManifest.xml`: add `ACTION_SEND` intent filters for `image/*` and `application/pdf`.
-  - `ios/Runner/Info.plist`, `ios/Runner/AppDelegate.swift`, `ios/Runner/SceneDelegate.swift`, and a new `ios/ShareExtension/` Xcode target with shared App Group entitlement and URL scheme handoff.
+  - `ios/Runner/AppDelegate.swift`, `ios/Runner/SceneDelegate.swift`, and a new `ios/ShareExtension/` Xcode target with shared App Group entitlements and foreground handoff.
 - **Dependencies (`pubspec.yaml`)**:
   - Add packages for native document/PDF picking, PDF text extraction + page rendering/viewing, and OS share intent reception.
 - **Database (`lib/core/database/`)**:

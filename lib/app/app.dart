@@ -1,4 +1,5 @@
 import 'package:deduzai/app/router.dart';
+import 'package:deduzai/app/widgets/share_intake_coordinator.dart';
 import 'package:deduzai/core/theme/app_theme.dart';
 import 'package:deduzai/features/auth/presentation/widgets/app_lock_gate.dart';
 import 'package:deduzai/features/settings/presentation/providers/theme_mode_provider.dart';
@@ -11,6 +12,7 @@ class DeduzAiApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
+    final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
       title: 'DeduzAí',
@@ -18,8 +20,10 @@ class DeduzAiApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
-      routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => AppLockGate(child: child!),
+      routerConfig: router,
+      builder: (context, child) => AppLockGate(
+        child: ShareIntakeCoordinator(router: router, child: child!),
+      ),
     );
   }
 }

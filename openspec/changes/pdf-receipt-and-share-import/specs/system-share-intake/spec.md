@@ -18,26 +18,49 @@ The system SHALL register as a share destination on Android and iOS for single i
 - **THEN** `"DeduzAí"` is listed as an available share target
 
 ### Requirement: Process shared receipts on cold start
-The system SHALL consume an initial shared image or PDF when launched from an external app share action, extract its receipt fields, and route directly to the pre-filled new expense form.
+The system SHALL consume each pending shared image or PDF once when DeduzAí is launched, extract its receipt fields, and route to the pre-filled new expense form.
 
-#### Scenario: Cold start from shared PDF receipt
-- **WHEN** DeduzAí is terminated and the user shares a PDF receipt into DeduzAí from an external app
+#### Scenario: Android cold start from a shared PDF receipt
+- **WHEN** DeduzAí is terminated and the user shares a PDF receipt into DeduzAí on Android
 - **THEN** DeduzAí launches, displays a processing indicator (`"Lendo comprovante…"`), extracts amount, date, CNPJ, and issuer name from the PDF, and opens the new expense form pre-filled with the extracted values and attached PDF
 
-#### Scenario: Cold start from shared image receipt
-- **WHEN** DeduzAí is terminated and the user shares a JPEG or PNG receipt image into DeduzAí from an external app
+#### Scenario: Android cold start from a shared image receipt
+- **WHEN** DeduzAí is terminated and the user shares a JPEG or PNG receipt image into DeduzAí on Android
 - **THEN** DeduzAí launches, runs on-device OCR on the image, triggers CNPJ category suggestion when available, and opens the new expense form pre-filled with the extracted values and attached image
+
+#### Scenario: iOS stages a receipt and prompts the user to open DeduzAí
+- **WHEN** the user selects DeduzAí from the iOS share sheet for a PDF or image
+- **THEN** the extension stages the receipt and tells the user that import will continue when they open DeduzAí
+
+#### Scenario: iOS cold start with a staged receipt
+- **WHEN** the user opens a terminated DeduzAí with a receipt staged by its iOS Share Extension
+- **THEN** DeduzAí displays `"Lendo comprovante…"`, extracts receipt fields, and opens the pre-filled new expense form with the original receipt attached
 
 ### Requirement: Process shared receipts on warm resume without duplicate replay
 The system SHALL receive and process shared images or PDFs while the app is already running in the background or foreground, and SHALL consume each share payload exactly once.
 
-#### Scenario: Warm resume from external share sheet
-- **WHEN** DeduzAí is already running in the background and the user shares a PDF or image into DeduzAí
+#### Scenario: Android warm resume from external share sheet
+- **WHEN** DeduzAí is already running in the background and the user shares a PDF or image into DeduzAí on Android
 - **THEN** DeduzAí comes to the foreground, processes the shared file, and navigates to the pre-filled new expense form
+
+#### Scenario: iOS warm resume with a staged receipt
+- **WHEN** the user returns DeduzAí to the foreground after its iOS Share Extension stages a PDF or image
+- **THEN** DeduzAí processes the shared file and navigates to the pre-filled new expense form
 
 #### Scenario: Returning to the app later does not re-import a consumed share
 - **WHEN** the user finishes or cancels a shared-receipt import, backgrounds DeduzAí, and later re-opens DeduzAí from the app launcher
 - **THEN** the previously consumed shared file is not re-processed and the app remains on its normal screen
+
+### Requirement: Wait for the app to be accessible before importing a shared receipt
+The system SHALL defer processing and navigation for pending shares until DeduzAí is in the foreground, any biometric lock is cleared, and first-run onboarding is complete.
+
+#### Scenario: A share arrives while the biometric lock is active
+- **WHEN** DeduzAí receives a shared receipt while locked
+- **THEN** the lock screen stays in place and the app starts processing the receipt once the user unlocks it
+
+#### Scenario: First launch has a pending share
+- **WHEN** a user with a pending receipt opens DeduzAí before completing first-run onboarding
+- **THEN** onboarding runs first and the app processes the receipt after the user finishes onboarding
 
 ### Requirement: Handle unsupported, invalid, or multi-file share payloads
 The system SHALL validate incoming shared files and provide clear Brazilian Portuguese feedback when a shared payload is unsupported, unreadable, oversized, or contains multiple files.

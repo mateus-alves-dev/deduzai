@@ -1,13 +1,99 @@
+import 'dart:io';
+
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/features/expense_entry/data/ocr_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_image_compress_common/flutter_image_compress_common.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const imagePath = '/test/image.jpg';
   late OcrService service;
 
   setUp(() {
-    service = OcrService();
+    service = const OcrService();
+  });
+
+  test('PDF parsing keeps metadata and does not read CNPJ as an amount', () {
+    final result = service.parseText(
+      'CNPJ: 11.222.333/0001-81',
+      'saved.pdf',
+      mimeType: 'application/pdf',
+      originalFileName: 'nota.pdf',
+      fromImport: true,
+    );
+    expect(result.isPdf, isTrue);
+    expect(result.fromImport, isTrue);
+    expect(result.originalFileName, 'nota.pdf');
+    expect(result.valor, isNull);
+    expect(result.cnpj, '11222333000181');
+    expect(result.status, OcrStatus.partial);
+  });
+
+  group('image normalization', () {
+    const png = [137, 80, 78, 71, 13, 10, 26, 10, 0];
+    const jpeg = [255, 216, 255, 224, 0, 0, 0, 0, 0];
+    late Directory directory;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('ocr_image_test_');
+      addTearDown(() => directory.delete(recursive: true));
+      service = OcrService(
+        storage: ReceiptStorageHelper(
+          documentsDirectoryProvider: () async => directory,
+        ),
+      );
+    });
+
+    test('preserves the detected PNG and JPEG bytes and extensions', () async {
+      for (final (bytes, extension, mimeType) in [
+        (png, '.png', 'image/png'),
+        (jpeg, '.jpg', 'image/jpeg'),
+      ]) {
+        final source = await File(
+          '${directory.path}/source.raw',
+        ).writeAsBytes(bytes);
+        final saved = await service.saveImage(source);
+        expect(saved.mimeType, mimeType);
+        expect(saved.path, endsWith(extension));
+        expect(await File(saved.path).readAsBytes(), bytes);
+      }
+    });
+
+    test('normalizes HEIC and oversized images to JPEG', () async {
+      FlutterImageCompressCommon.registerWith();
+      const channel = MethodChannel('flutter_image_compress');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var compressions = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'compressWithFileAndGetFile');
+        final arguments = call.arguments as List<Object?>;
+        final destination = arguments[4]! as String;
+        await File(destination).writeAsBytes(jpeg);
+        compressions++;
+        return destination;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final heic = await File(
+        '${directory.path}/source.heic',
+      ).writeAsString('heic');
+      final huge = File('${directory.path}/oversized.png');
+      final handle = await huge.open(mode: FileMode.write);
+      await handle.writeFrom(png);
+      await handle.truncate(10 * 1024 * 1024 + 1);
+      await handle.close();
+
+      for (final source in [heic, huge]) {
+        final result = await service.saveImage(source);
+        expect(result.mimeType, 'image/jpeg');
+        expect(await File(result.path).readAsBytes(), jpeg);
+      }
+      expect(compressions, 2);
+    });
   });
 
   // ---------------------------------------------------------------------------

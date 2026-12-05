@@ -4,6 +4,7 @@ import 'package:deduzai/core/database/app_database.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Centralizes database file/sidecar path resolution, receipt file naming,
 /// and cross-device receipt path rewriting.
@@ -26,6 +27,24 @@ class ReceiptStorageHelper {
   /// Resolves the application documents directory where `deduzai.db` and
   /// receipt files live.
   Future<Directory> getDocumentsDirectory() => _documentsDirectoryProvider();
+
+  /// Reserves a unique path for a new receipt in app storage.
+  Future<File> newReceiptFile(String extension) async {
+    final directory = await getDocumentsDirectory();
+    return receiptFile(
+      directory.path,
+      '$receiptFilePrefix${const Uuid().v4()}.$extension',
+    );
+  }
+
+  /// Removes a temporary or unsaved copy if it still exists.
+  static Future<void> deleteCopy(String path) async {
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // The file may already have been removed by the OS or its owner.
+    }
+  }
 
   /// Returns the main SQLite database file handle for [documentsDirPath].
   File databaseFile(String documentsDirPath) =>

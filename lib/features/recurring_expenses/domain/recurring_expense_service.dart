@@ -3,6 +3,7 @@ import 'package:deduzai/core/database/daos/recurring_expense_dao.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/expense_origem.dart';
+import 'package:deduzai/core/domain/models/ocr_result.dart';
 import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
 import 'package:drift/drift.dart';
@@ -156,7 +157,8 @@ class RecurringExpenseService {
   Future<void> registerOccurrence(
     db.RecurringExpense template, {
     required DateTime forDate,
-  }) async {
+    OcrResult? importedReceipt,
+  }) => _dao.transaction(() async {
     await _expenseService.createExpense(
       date: forDate,
       category: DeductionCategory.values.byName(template.category),
@@ -165,7 +167,12 @@ class RecurringExpenseService {
       beneficiario: template.beneficiario,
       cnpj: template.cnpj,
       dependentId: template.dependentId,
-      origem: ExpenseOrigem.recorrente,
+      origem: importedReceipt == null
+          ? ExpenseOrigem.recorrente
+          : ExpenseOrigem.importado,
+      imagePath: importedReceipt?.imagePath,
+      mimeType: importedReceipt?.mimeType ?? 'image/jpeg',
+      ocrStatus: importedReceipt?.status,
     );
 
     final next = computeNextDueDate(
@@ -175,7 +182,7 @@ class RecurringExpenseService {
       dayOfMonth: template.dayOfMonth,
     );
     await _dao.updateNextDueDate(template.id, next);
-  }
+  });
 
   /// Register ALL pending (overdue) occurrences for [template].
   /// Returns the number of expenses created.

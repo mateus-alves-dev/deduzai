@@ -36,44 +36,41 @@ class ExpenseService {
     String? dependentId,
     ExpenseOrigem origem = ExpenseOrigem.manual,
     String? imagePath,
+    String mimeType = 'image/jpeg',
+    OcrStatus? ocrStatus,
   }) async {
     final now = DateTime.now();
     final expenseId = _uuid.v4();
 
-    await _dao.insertExpense(
-      db.ExpensesCompanion.insert(
-        id: expenseId,
-        date: date,
-        category: category.name,
-        amountInCents: amountInCents,
-        description: description,
-        origem: Value(origem.value),
-        beneficiario: Value(beneficiario),
-        cnpj: Value(cnpj),
-        dependentId: Value(dependentId),
-        createdAt: now,
-      ),
-    );
-
-    if (imagePath != null) {
-      final file = File(imagePath);
-      final size = await file.length();
-      await _receiptDao.insertReceipt(
-        db.ReceiptsCompanion.insert(
-          id: _uuid.v4(),
-          expenseId: expenseId,
-          localPath: imagePath,
-          mimeType: const Value('image/jpeg'),
-          tamanhoBytes: Value(size),
-          ocrStatus: Value(
-            origem == ExpenseOrigem.ocr
-                ? OcrStatus.success.name
-                : OcrStatus.failure.name,
-          ),
+    await _dao.transaction(() async {
+      await _dao.insertExpense(
+        db.ExpensesCompanion.insert(
+          id: expenseId,
+          date: date,
+          category: category.name,
+          amountInCents: amountInCents,
+          description: description,
+          origem: Value(origem.value),
+          beneficiario: Value(beneficiario),
+          cnpj: Value(cnpj),
+          dependentId: Value(dependentId),
           createdAt: now,
         ),
       );
-    }
+
+      if (imagePath != null) {
+        await attachReceipt(
+          expenseId: expenseId,
+          imagePath: imagePath,
+          mimeType: mimeType,
+          ocrStatus:
+              ocrStatus ??
+              (origem == ExpenseOrigem.ocr
+                  ? OcrStatus.success
+                  : OcrStatus.failure),
+        );
+      }
+    });
   }
 
   Future<void> updateExpense({
@@ -111,7 +108,8 @@ class ExpenseService {
   Future<void> attachReceipt({
     required String expenseId,
     required String imagePath,
-    required OcrStatus ocrStatus,
+    String mimeType = 'image/jpeg',
+    OcrStatus? ocrStatus,
   }) async {
     final file = File(imagePath);
     final size = await file.length();
@@ -120,9 +118,9 @@ class ExpenseService {
         id: _uuid.v4(),
         expenseId: expenseId,
         localPath: imagePath,
-        mimeType: const Value('image/jpeg'),
+        mimeType: Value(mimeType),
         tamanhoBytes: Value(size),
-        ocrStatus: Value(ocrStatus.name),
+        ocrStatus: Value(ocrStatus?.name),
         createdAt: DateTime.now(),
       ),
     );

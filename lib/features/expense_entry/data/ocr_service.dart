@@ -3,13 +3,11 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:intl/intl.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'ocr_service.g.dart';
@@ -23,14 +21,17 @@ const int _targetFileSizeBytes = 2 * 1024 * 1024;
 /// Minimum image dimension considered acceptable quality.
 const _minQualityDimension = 720;
 
-/// OCR processing timeout.
-const _ocrTimeout = Duration(seconds: 15);
-
 @riverpod
-OcrService ocrService(Ref ref) => OcrService();
+OcrService ocrService(Ref ref) => const OcrService();
 
 class OcrService {
-  /// Checks if the image at [imagePath] has a dimension < [_minQualityDimension].
+  const OcrService({
+    ReceiptStorageHelper storage = const ReceiptStorageHelper(),
+  }) : _storage = storage;
+
+  final ReceiptStorageHelper _storage;
+
+  /// Checks whether an image dimension is below [_minQualityDimension].
   ///
   /// Returns `true` if the image might be too low-quality for OCR.
   Future<bool> isLowQuality(String imagePath) async {
@@ -45,78 +46,121 @@ class OcrService {
     }
   }
 
-  /// Compresses the image at [imagePath] to ≤ 2 MB if it exceeds 10 MB.
-  ///
-  /// Returns the path to use for OCR (compressed or original).
-  Future<String> compressIfNeeded(String imagePath) async {
-    final file = File(imagePath);
-    final size = await file.length();
-    if (size <= _maxFileSizeBytes) return imagePath;
-
-    final dir = await getApplicationDocumentsDirectory();
-    final outPath = p.join(
-      dir.path,
-      'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg',
-    );
-
-    // Calculate quality to reach roughly _targetFileSizeBytes.
-    final quality = math.min(85, (_targetFileSizeBytes / size * 100).round());
-
-    final result = await FlutterImageCompress.compressAndGetFile(
-      imagePath,
-      outPath,
-      quality: quality,
-    );
-
-    return result?.path ?? imagePath;
-  }
-
-  /// Saves [imageFile] to app documents dir and returns the new path.
-  Future<String> saveImage(File imageFile) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final dest = p.join(
-      dir.path,
-      'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg',
-    );
-    return (await imageFile.copy(dest)).path;
-  }
-
-  /// Runs on-device OCR on [imagePath] and returns an [OcrResult].
-  ///
-  /// Throws [TimeoutException] if processing exceeds 15 seconds.
-  Future<OcrResult> processImage(String imagePath) async {
-    final compressedPath = await compressIfNeeded(imagePath);
-
-    final inputImage = InputImage.fromFilePath(compressedPath);
-    final recognizer = TextRecognizer();
-
+  /// Stores JPEGs and PNGs as-is and normalizes other or oversized images.
+  Future<({String path, String mimeType})> saveImage(File imageFile) async {
+    final size = await imageFile.length();
+    final source = await imageFile.open();
+    late final Uint8List header;
     try {
-      final recognized = await recognizer
-          .processImage(inputImage)
-          .timeout(_ocrTimeout);
-      final rawText = recognized.text;
-      return _parseText(rawText, compressedPath);
+      header = await source.read(8);
+    } finally {
+      await source.close();
+    }
+    final isPng = listEquals(header, [137, 80, 78, 71, 13, 10, 26, 10]);
+    final isJpeg =
+        header.length >= 3 &&
+        header[0] == 255 &&
+        header[1] == 216 &&
+        header[2] == 255;
+    final preserve = (isPng || isJpeg) && size <= _maxFileSizeBytes;
+    final keepPng = preserve && isPng;
+    final destination = await _storage.newReceiptFile(keepPng ? 'png' : 'jpg');
+    try {
+      if (preserve) {
+        await imageFile.copy(destination.path);
+      } else {
+        final quality = (_targetFileSizeBytes / math.max(1, size) * 100)
+            .round()
+            .clamp(1, 85);
+        final output = await FlutterImageCompress.compressAndGetFile(
+          imageFile.path,
+          destination.path,
+          quality: quality,
+        );
+        if (output == null) throw const FormatException('Unreadable image');
+      }
+      return (
+        path: destination.path,
+        mimeType: keepPng ? 'image/png' : 'image/jpeg',
+      );
+    } on Object {
+      await ReceiptStorageHelper.deleteCopy(destination.path);
+      rethrow;
+    }
+  }
+
+  /// Runs on-device OCR on a single image.
+  Future<String> recognizeTextFromFile(String imagePath) async {
+    final recognizer = TextRecognizer();
+    try {
+      final recognized = await recognizer.processImage(
+        InputImage.fromFilePath(imagePath),
+      );
+      return recognized.text;
     } finally {
       await recognizer.close();
     }
   }
 
-  /// Parses [rawText] from a Brazilian fiscal document and returns [OcrResult].
-  @visibleForTesting
-  OcrResult parseText(String rawText, String imagePath) =>
-      _parseText(rawText, imagePath);
+  /// Extracts expense fields from a receipt image already in app storage.
+  Future<OcrResult> processImage(
+    String imagePath, {
+    String mimeType = 'image/jpeg',
+    String? originalFileName,
+    bool fromImport = false,
+    Future<bool> Function()? onTimeout,
+  }) {
+    final manual = OcrResult(
+      status: OcrStatus.failure,
+      imagePath: imagePath,
+      mimeType: mimeType,
+      originalFileName: originalFileName,
+      fromImport: fromImport,
+    );
+    return waitForReceiptExtraction(
+      _extractFromImage(manual),
+      manualResult: manual,
+      onTimeout: onTimeout,
+    );
+  }
 
-  OcrResult _parseText(String rawText, String imagePath) {
-    final valor = _extractValor(rawText);
+  Future<OcrResult> _extractFromImage(OcrResult manual) async {
+    try {
+      return parseText(
+        await recognizeTextFromFile(manual.imagePath),
+        manual.imagePath,
+        mimeType: manual.mimeType,
+        originalFileName: manual.originalFileName,
+        fromImport: manual.fromImport,
+      );
+    } on Exception {
+      return manual;
+    }
+  }
+
+  /// Parses the text of a Brazilian fiscal document.
+  OcrResult parseText(
+    String rawText,
+    String imagePath, {
+    String mimeType = 'image/jpeg',
+    String? originalFileName,
+    bool fromImport = false,
+  }) {
+    final isPdf = mimeType == 'application/pdf';
+    final valor = _extractValor(
+      isPdf ? rawText.replaceAll(_cnpjPattern, ' ') : rawText,
+    );
     final data = _extractData(rawText);
     final cnpj = _extractCnpj(rawText);
     final beneficiario = _extractBeneficiario(rawText);
 
-    // success requires valor; partial if any other field was extracted
     final hasAnyField =
         valor != null || cnpj != null || data != null || beneficiario != null;
+    final success =
+        valor != null &&
+        (!isPdf || (cnpj != null && data != null && beneficiario != null));
 
-    final status = valor != null
+    final status = success
         ? OcrStatus.success
         : hasAnyField
         ? OcrStatus.partial
@@ -125,6 +169,9 @@ class OcrService {
     return OcrResult(
       status: status,
       imagePath: imagePath,
+      mimeType: mimeType,
+      originalFileName: originalFileName,
+      fromImport: fromImport,
       valor: valor,
       data: data,
       cnpj: cnpj,
@@ -294,15 +341,15 @@ class OcrService {
     }
   }
 
+  static final _cnpjPattern = RegExp(
+    r'\b(\d{2})[.\s]?(\d{3})[.\s]?(\d{3})[\/\s]?(\d{4})[-\s]?(\d{2})\b',
+  );
+
   /// Extracts CNPJ (returns 14-digit string, digits only).
   String? _extractCnpj(String text) {
-    final pattern = RegExp(
-      r'\b(\d{2})[.\s]?(\d{3})[.\s]?(\d{3})[\/\s]?(\d{4})[-\s]?(\d{2})\b',
-    );
-
     String? fallback;
 
-    for (final match in pattern.allMatches(text)) {
+    for (final match in _cnpjPattern.allMatches(text)) {
       final raw =
           '${match.group(1)}${match.group(2)}'
           '${match.group(3)}${match.group(4)}${match.group(5)}';
@@ -436,6 +483,22 @@ class OcrService {
     if (line.length < 6) score -= 1;
 
     return score;
+  }
+}
+
+/// Waits for the same extraction to finish if the user asks to keep waiting.
+Future<OcrResult> waitForReceiptExtraction(
+  Future<OcrResult> extraction, {
+  required OcrResult manualResult,
+  Future<bool> Function()? onTimeout,
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  while (true) {
+    try {
+      return await extraction.timeout(timeout);
+    } on TimeoutException {
+      if (onTimeout == null || !await onTimeout()) return manualResult;
+    }
   }
 }
 

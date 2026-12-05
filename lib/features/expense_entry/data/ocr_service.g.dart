@@ -48,4 +48,4 @@ final class OcrServiceProvider
   }
 }
 
-String _$ocrServiceHash() => r'bcadf8cc9579074ebaa310d69ee4a2a8dcc9d972';
+String _$ocrServiceHash() => r'8578c5c82b9cc33f26cff55f885dbe82d0dd8859';
