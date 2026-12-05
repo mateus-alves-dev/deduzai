@@ -1,7 +1,7 @@
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/core/domain/models/category.dart';
-import 'package:deduzai/core/domain/models/deduction_caps.dart';
+import 'package:deduzai/core/domain/models/fiscal_year_tax_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -13,17 +13,18 @@ AnnualSummaryService annualSummaryService(Ref ref) =>
 
 /// Top-level function for [compute] — runs [AnnualSummaryService] in a
 /// background isolate so the UI thread stays responsive with large datasets.
-AnnualSummary _computeInIsolate((List<Expense>, int, int) args) {
-  final (expenses, fiscalYear, dependentCount) = args;
+AnnualSummary _computeInIsolate((List<Expense>, int, int, int?) args) {
+  final (expenses, fiscalYear, dependentCount, grossIncomeInCents) = args;
   return const AnnualSummaryService().computeSync(
     expenses,
     fiscalYear,
     dependentCount: dependentCount,
+    grossIncomeInCents: grossIncomeInCents,
   );
 }
 
 /// Aggregates a list of [Expense] rows into an [AnnualSummary], applying
-/// deduction caps from [DeductionCaps].
+/// deduction caps from [FiscalYearTaxConfig].
 class AnnualSummaryService {
   const AnnualSummaryService();
 
@@ -32,24 +33,37 @@ class AnnualSummaryService {
     List<Expense> expenses,
     int fiscalYear, {
     int dependentCount = 0,
-  }) => compute(_computeInIsolate, (expenses, fiscalYear, dependentCount));
+    int? grossIncomeInCents,
+  }) => compute(
+    _computeInIsolate,
+    (expenses, fiscalYear, dependentCount, grossIncomeInCents),
+  );
 
   /// Synchronous computation — fine for small datasets (e.g. single month).
   AnnualSummary computeSync(
     List<Expense> expenses,
     int fiscalYear, {
     int dependentCount = 0,
+    int? grossIncomeInCents,
   }) {
-    final caps = Map<DeductionCategory, int?>.of(
-      DeductionCaps.forYear(fiscalYear),
-    );
+    final config = FiscalYearTaxConfig.resolve(fiscalYear).config;
+    final caps = Map<DeductionCategory, int?>.of(config.categoryCapsInCents);
 
-    // Multiply education cap by (1 + dependentCount) — each person gets their own cap.
+    // Multiply education cap by (1 + dependentCount) — each person gets their
+    // own cap.
     if (dependentCount > 0) {
       final baseCap = caps[DeductionCategory.educacao];
       if (baseCap != null) {
         caps[DeductionCategory.educacao] = baseCap * (1 + dependentCount);
       }
+    }
+
+    // Apply PGBL (Previdência Privada) cap as configured % of gross annual
+    // income whenever a positive gross annual income is provided.
+    if (grossIncomeInCents != null && grossIncomeInCents > 0) {
+      final pgblCap =
+          (grossIncomeInCents * config.pgblMaxRatePercent / 100).round();
+      caps[DeductionCategory.previdenciaPrivada] = pgblCap;
     }
 
     // Group expenses by DeductionCategory.
@@ -94,7 +108,7 @@ class AnnualSummaryService {
     }
 
     // Add fixed dependent deduction.
-    final perDependent = DeductionCaps.dependentDeductionFor(fiscalYear);
+    final perDependent = config.dependentDeductionInCents;
     final dependentDeduction = dependentCount * perDependent;
     totalDeductibleInCents += dependentDeduction;
 

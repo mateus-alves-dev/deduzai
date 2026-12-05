@@ -199,10 +199,7 @@ class _SummaryBody extends StatelessWidget {
       children: [
         HeroSummaryHeader(summary: summary, currency: currency),
         DependentsSection(fiscalYear: summary.fiscalYear),
-        RefundSimulationCard(
-          totalDeductibleInCents: summary.totalDeductibleInCents,
-          fiscalYear: summary.fiscalYear,
-        ),
+        RefundSimulationCard(summary: summary),
         CategoryBreakdownBar(summary: summary),
         if (cappedCategories.isNotEmpty)
           _CapWarningBanner(
