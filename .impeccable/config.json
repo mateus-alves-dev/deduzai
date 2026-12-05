@@ -1,0 +1,30 @@
+{
+  "fingerprintScope": "docs/site",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-05T23:15:34.651Z",
+        "reason": "DESIGN.md established system typeface (bundled assets/fonts/Inter-*.ttf)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sfmono-regular",
+        "createdAt": "2026-12-05T23:24:11.394Z",
+        "reason": "Inline code element for brasilapi.com.br domain reference"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/site/index.html"
+        ],
+        "createdAt": "2026-12-05T23:24:11.415Z",
+        "reason": "False positive: .ledger-sheet is a flush-divider grouped container whose child rows carry 10-20px internal padding"
+      }
+    ]
+  }
+}
