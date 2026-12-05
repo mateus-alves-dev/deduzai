@@ -9,7 +9,7 @@ consumes it on launch or when it next becomes active.
 
 - Open `ios/Runner.xcworkspace` and select the signing team for **Runner** and
   **ShareExtension**.
-- Register `com.deduzai.deduzai` and `com.deduzai.deduzai.ShareExtension` as
+- Register `br.com.skillo.deduzai` and `br.com.skillo.deduzai.ShareExtension` as
   explicit App IDs. Enable App Groups for both IDs and assign the registered
   group `group.br.com.skillo.deduzai` to both.
 - Select provisioning profiles that include the group on both targets in each
