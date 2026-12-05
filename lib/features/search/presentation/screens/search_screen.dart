@@ -3,11 +3,16 @@ import 'dart:convert';
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/search_filter.dart';
+import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/annual_summary/data/export_service.dart';
+import 'package:deduzai/features/annual_summary/data/search_filter_summary_formatter.dart';
+import 'package:deduzai/features/annual_summary/presentation/providers/export_controller.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_button.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_format_sheet.dart';
 import 'package:deduzai/features/expense_list/presentation/widgets/expense_list_tile.dart';
 import 'package:deduzai/features/search/presentation/providers/search_providers.dart';
 import 'package:deduzai/features/search/presentation/widgets/favorite_chips_row.dart';
 import 'package:deduzai/features/search/presentation/widgets/filter_panel.dart';
-import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,11 +43,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final filter = ref.watch(searchNotifierProvider);
     final notifier = ref.read(searchNotifierProvider.notifier);
     final resultsAsync = ref.watch(searchResultsProvider);
+    final results = resultsAsync.asData?.value;
+    final activeExport = ref.watch(exportControllerProvider);
 
     return Scaffold(
       appBar: DeduzaiAppBar(
         title: 'Buscar gastos',
         actions: [
+          ExportIconButton(
+            tooltip: 'Exportar resultado',
+            loading: activeExport == ExportScope.search,
+            onPressed:
+                results != null &&
+                    results.isNotEmpty &&
+                    !resultsAsync.isLoading &&
+                    activeExport == null
+                ? (origin) => _exportResults(filter, results, origin)
+                : null,
+          ),
           IconButton(
             icon: Icon(
               filter.sortOrder != SearchSortOrder.dateDesc
@@ -134,46 +152,69 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _showSortDialog(
+  Future<void> _exportResults(
+    SearchFilter filter,
+    List<Expense> results,
+    Rect origin,
+  ) async {
+    final expenses = List<Expense>.of(results, growable: false);
+    FocusScope.of(context).unfocus();
+    final format = await showExportFormatSheet(
+      context,
+      title: 'Exportar resultado',
+    );
+    if (!mounted || format == null) return;
+    await ref
+        .read(exportControllerProvider.notifier)
+        .run(
+          context: context,
+          scope: ExportScope.search,
+          format: format,
+          shareOrigin: origin,
+          generate: () async {
+            final service = ref.read(exportServiceProvider);
+            final file = format == ExportFormat.csv
+                ? await service.generateSearchCsv(expenses)
+                : await service.generateSearchPdf(filter, expenses);
+            return (file: file, warning: null);
+          },
+        );
+  }
+
+  Future<void> _showSortDialog(
     BuildContext context,
     SearchFilter filter,
     SearchNotifier notifier,
   ) {
-    showModalBottomSheet<void>(
+    return showModalBottomSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text(
-                'Ordenar por',
-                style: TextStyle(fontWeight: FontWeight.bold),
+      builder: (sheetContext) => SafeArea(
+        child: RadioGroup<SearchSortOrder>(
+          groupValue: filter.sortOrder,
+          onChanged: (value) {
+            if (value != null) notifier.setSortOrder(value);
+            Navigator.of(sheetContext).pop();
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(
+                title: Text(
+                  'Ordenar por',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
-            for (final order in SearchSortOrder.values)
-              RadioListTile<SearchSortOrder>(
-                title: Text(_sortLabel(order)),
-                value: order,
-                groupValue: filter.sortOrder,
-                onChanged: (v) {
-                  if (v != null) notifier.setSortOrder(v);
-                  Navigator.of(context).pop();
-                },
-              ),
-          ],
+              for (final order in SearchSortOrder.values)
+                RadioListTile<SearchSortOrder>(
+                  title: Text(SearchFilterSummaryFormatter.sortLabel(order)),
+                  value: order,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  String _sortLabel(SearchSortOrder order) => switch (order) {
-    SearchSortOrder.dateDesc => 'Data (mais recente)',
-    SearchSortOrder.dateAsc => 'Data (mais antigo)',
-    SearchSortOrder.amountDesc => 'Valor (maior)',
-    SearchSortOrder.amountAsc => 'Valor (menor)',
-    SearchSortOrder.categoryAz => 'Categoria (A–Z)',
-  };
 
   Future<void> _saveFavorite(BuildContext context) async {
     final filter = ref.read(searchNotifierProvider);

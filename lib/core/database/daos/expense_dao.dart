@@ -105,7 +105,8 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
                 e.deletedAt.isNull() &
                 e.date.isBiggerOrEqualValue(start) &
                 e.date.isSmallerThanValue(end),
-          ))
+          )
+          ..orderBy([(e) => OrderingTerm.desc(e.date)]))
         .get();
   }
 

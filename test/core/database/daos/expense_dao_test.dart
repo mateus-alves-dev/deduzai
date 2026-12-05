@@ -154,7 +154,7 @@ void main() {
       expect(await db.expenseDao.watchById('e1').first, isNull);
     });
 
-    test('getByMonth enforces [start, end) boundaries including December',
+    test('getByMonth filters month boundaries and sorts dates descending',
         () async {
       await db.expenseDao.insertExpense(
         makeExpense(id: 'nov', date: DateTime(2025, 11, 30, 23, 59, 59)),
@@ -174,7 +174,7 @@ void main() {
       await db.expenseDao.softDelete('dec-deleted');
 
       final dec = await db.expenseDao.getByMonth(2025, 12);
-      expect(dec.map((e) => e.id), unorderedEquals(['dec-start', 'dec-end']));
+      expect(dec.map((e) => e.id), ['dec-end', 'dec-start']);
     });
 
     test('getByYearUpToMonth includes Jan 1 through end of target month',

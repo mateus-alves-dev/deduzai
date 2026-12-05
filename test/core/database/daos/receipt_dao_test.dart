@@ -90,6 +90,42 @@ void main() {
       expect(emissions[1].map((r) => r.id), ['r1']);
     });
 
+    test('batch receipt lookup groups requested rows in order', () async {
+      expect(await db.receiptDao.getReceiptsByExpenseIds([]), isEmpty);
+      for (final id in ['e1', 'e2', 'unrequested']) {
+        await seedExpense(id);
+      }
+      for (final (id, expenseId, day) in [
+        ('later', 'e1', 20),
+        ('same-date-b', 'e1', 15),
+        ('same-date-a', 'e1', 15),
+        ('other', 'e2', 21),
+        ('excluded', 'unrequested', 22),
+      ]) {
+        await db.receiptDao.insertReceipt(
+          makeReceipt(
+            id: id,
+            expenseId: expenseId,
+            createdAt: DateTime(2025, 6, day),
+          ),
+        );
+      }
+
+      final receipts = await db.receiptDao.getReceiptsByExpenseIds([
+        'e1',
+        'e2',
+        'missing',
+      ]);
+
+      final idsByExpense = receipts.map(
+        (expenseId, rows) => MapEntry(expenseId, rows.map((r) => r.id)),
+      );
+      expect(idsByExpense, {
+        'e1': ['same-date-a', 'same-date-b', 'later'],
+        'e2': ['other'],
+      });
+    });
+
     test('getExpenseIdsWithReceipts handles empty and populated lists',
         () async {
       expect(await db.receiptDao.getExpenseIdsWithReceipts([]), isEmpty);

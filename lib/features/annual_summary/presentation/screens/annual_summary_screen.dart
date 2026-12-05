@@ -1,14 +1,18 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/annual_summary/data/dossier_export_service.dart';
 import 'package:deduzai/features/annual_summary/data/export_service.dart';
 import 'package:deduzai/features/annual_summary/presentation/providers/annual_summary_provider.dart';
+import 'package:deduzai/features/annual_summary/presentation/providers/export_controller.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/annual_export_sheet.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/category_breakdown_bar.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/category_summary_card.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_button.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_format_sheet.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/hero_summary_header.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/refund_simulation_card.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/year_selector.dart';
@@ -20,7 +24,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 class AnnualSummaryScreen extends ConsumerStatefulWidget {
   const AnnualSummaryScreen({super.key});
@@ -33,22 +36,29 @@ class AnnualSummaryScreen extends ConsumerStatefulWidget {
 class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  bool _exportingPdf = false;
-  bool _exportingCsv = false;
+  int _activeTab = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this)
+      ..addListener(_onTabChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _recordSummaryAccess(ref.read(selectedYearProvider));
+      if (mounted) _recordSummaryAccess(ref.read(selectedYearProvider));
     });
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController
+      ..removeListener(_onTabChanged)
+      ..dispose();
     super.dispose();
+  }
+
+  void _onTabChanged() {
+    final tab = _tabController.index;
+    if (tab != _activeTab) setState(() => _activeTab = tab);
   }
 
   void _recordSummaryAccess(int year) {
@@ -71,6 +81,8 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
   Widget build(BuildContext context) {
     final year = ref.watch(selectedYearProvider);
     final summaryAsync = ref.watch(annualSummaryProvider(year));
+    final activeExport = ref.watch(exportControllerProvider);
+    final exportSummary = summaryAsync.asData?.value;
 
     return Scaffold(
       appBar: DeduzaiAppBar(
@@ -82,25 +94,18 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
             Tab(text: 'Mensal'),
           ],
         ),
-        actions: summaryAsync.maybeWhen(
-          data: (summary) => summary.isEmpty
-              ? null
-              : [
-                  _ExportButton(
-                    icon: Icons.picture_as_pdf_outlined,
-                    tooltip: 'Exportar PDF',
-                    loading: _exportingPdf,
-                    onPressed: () => _exportPdf(summary, year),
-                  ),
-                  _ExportButton(
-                    icon: Icons.table_chart_outlined,
-                    tooltip: 'Exportar CSV',
-                    loading: _exportingCsv,
-                    onPressed: () => _exportCsv(year),
-                  ),
-                ],
-          orElse: () => null,
-        ),
+        actions:
+            _activeTab == 0 && exportSummary != null && !exportSummary.isEmpty
+            ? [
+                ExportIconButton(
+                  tooltip: 'Exportar',
+                  loading: activeExport == ExportScope.annual,
+                  onPressed: activeExport == null
+                      ? (origin) => _exportAnnual(exportSummary, origin)
+                      : null,
+                ),
+              ]
+            : null,
       ),
       body: TabBarView(
         controller: _tabController,
@@ -138,62 +143,74 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
     );
   }
 
-  Future<void> _exportPdf(AnnualSummary summary, int year) async {
-    setState(() => _exportingPdf = true);
-    try {
-      final expenses = await ref.read(expensesForYearProvider(year).future);
-      final allDependents = await ref
-          .read(dependentsDaoProvider)
-          .getAllIncludingDeleted();
-      final dependentsById = {for (final d in allDependents) d.id: d};
-      final service = ref.read(exportServiceProvider);
-      final file = await service.generatePdf(
-        summary,
-        expenses,
-        dependentsById: dependentsById,
-      );
-      await _share(file, 'application/pdf');
-    } on Exception catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao gerar PDF: $e')),
+  Future<void> _exportAnnual(AnnualSummary summary, Rect origin) async {
+    final selection = await AnnualExportSheet.show(context);
+    if (!mounted || selection == null) return;
+    await ref
+        .read(exportControllerProvider.notifier)
+        .run(
+          context: context,
+          scope: ExportScope.annual,
+          format: selection.format,
+          shareOrigin: origin,
+          generate: () => _generateExport(summary, selection),
         );
-      }
-    } finally {
-      if (mounted) setState(() => _exportingPdf = false);
-    }
   }
 
-  Future<void> _exportCsv(int year) async {
-    setState(() => _exportingCsv = true);
-    try {
-      final expenses = await ref.read(expensesForYearProvider(year).future);
-      final allDependents = await ref
-          .read(dependentsDaoProvider)
-          .getAllIncludingDeleted();
-      final dependentsById = {for (final d in allDependents) d.id: d};
-      final service = ref.read(exportServiceProvider);
-      final file = await service.generateCsv(
-        expenses,
-        year,
-        dependentsById: dependentsById,
-      );
-      await _share(file, 'text/csv');
-    } on Exception catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao gerar CSV: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _exportingCsv = false);
-    }
-  }
+  Future<ShareableExport> _generateExport(
+    AnnualSummary summary,
+    AnnualExportSelection selection,
+  ) async {
+    final service = ref.read(exportServiceProvider);
+    final dossierService = selection.format == ExportFormat.dossier
+        ? ref.read(dossierExportServiceProvider)
+        : null;
+    // The visible summary already contains the expenses used for its totals.
+    final expenses = [
+      for (final category in summary.categories) ...category.expenses,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    final dependents = await ref
+        .read(dependentsDaoProvider)
+        .getAllIncludingDeleted();
+    final dependentsById = {
+      for (final dependent in dependents) dependent.id: dependent,
+    };
 
-  Future<void> _share(File file, String mimeType) async {
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path, mimeType: mimeType)]),
-    );
+    switch (selection.format) {
+      case ExportFormat.dossier:
+        final result = await dossierService!.generateDossier(
+          summary,
+          expenses,
+          options: selection.options,
+          dependentsById: dependentsById,
+        );
+        final count = result.missingReceipts.length;
+        final warning = switch (count) {
+          0 => null,
+          1 =>
+            'Dossiê gerado, mas 1 comprovante não foi encontrado '
+                'no dispositivo.',
+          _ =>
+            'Dossiê gerado, mas $count comprovantes não foram encontrados '
+                'no dispositivo.',
+        };
+        return (file: result.zipFile, warning: warning);
+      case ExportFormat.pdf:
+        final file = await service.generatePdf(
+          summary,
+          expenses,
+          options: selection.options,
+          dependentsById: dependentsById,
+        );
+        return (file: file, warning: null);
+      case ExportFormat.csv:
+        final file = await service.generateCsv(
+          expenses,
+          summary.fiscalYear,
+          dependentsById: dependentsById,
+        );
+        return (file: file, warning: null);
+    }
   }
 }
 
@@ -342,39 +359,6 @@ class _EmptyState extends ConsumerWidget {
         SliverToBoxAdapter(child: TaxReadinessCard(fiscalYear: year)),
         SliverFillRemaining(hasScrollBody: false, child: emptyBody),
       ],
-    );
-  }
-}
-
-class _ExportButton extends StatelessWidget {
-  const _ExportButton({
-    required this.icon,
-    required this.tooltip,
-    required this.loading,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final bool loading;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    if (loading) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      );
-    }
-    return IconButton(
-      icon: Icon(icon),
-      tooltip: tooltip,
-      onPressed: onPressed,
     );
   }
 }

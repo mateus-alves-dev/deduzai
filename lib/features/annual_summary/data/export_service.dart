@@ -1,15 +1,25 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
 import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/daos/receipt_dao.dart';
+import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/dependent_label.dart';
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:deduzai/core/domain/models/search_filter.dart';
+import 'package:deduzai/features/annual_summary/data/export_filename_helper.dart';
+import 'package:deduzai/features/annual_summary/data/export_files.dart';
+import 'package:deduzai/features/annual_summary/data/export_options.dart';
+import 'package:deduzai/features/annual_summary/data/search_filter_summary_formatter.dart';
+import 'package:deduzai/features/monthly_summary/domain/monthly_summary_service.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:image/image.dart' as img;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,10 +27,25 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'export_service.g.dart';
 
 @riverpod
-ExportService exportService(Ref ref) => const ExportService();
+ExportService exportService(Ref ref) =>
+    ExportService(receiptDao: ref.watch(receiptDaoProvider));
+
+typedef ExportReceipt = ({String localPath, String? mimeType});
+
+typedef _PeriodPdfInput = ({
+  List<Expense> expenses,
+  DateTime generatedAt,
+  PdfFontBundle fontBundle,
+  Set<String> expenseIdsWithReceipts,
+});
+
+typedef _ExpenseTableColumn = ({
+  String title,
+  double width,
+  String Function(Expense expense) value,
+});
 
 /// Font bytes loaded from assets, passed to the background isolate.
-@visibleForTesting
 class PdfFontBundle {
   /// Creates a bundle of font byte data for PDF generation.
   const PdfFontBundle({
@@ -37,14 +62,20 @@ class PdfFontBundle {
 
   /// Bold weight font bytes.
   final ByteData bold;
+
+  static Future<PdfFontBundle> load() async => PdfFontBundle(
+    regular: await rootBundle.load('assets/fonts/Inter-Regular.ttf'),
+    semiBold: await rootBundle.load('assets/fonts/Inter-SemiBold.ttf'),
+    bold: await rootBundle.load('assets/fonts/Inter-Bold.ttf'),
+  );
 }
 
 /// Resolved [pw.Font] instances created inside the isolate.
 class _PdfFonts {
   _PdfFonts(PdfFontBundle bundle)
-      : regular = pw.Font.ttf(bundle.regular),
-        semiBold = pw.Font.ttf(bundle.semiBold),
-        bold = pw.Font.ttf(bundle.bold);
+    : regular = pw.Font.ttf(bundle.regular),
+      semiBold = pw.Font.ttf(bundle.semiBold),
+      bold = pw.Font.ttf(bundle.bold);
 
   final pw.Font regular;
   final pw.Font semiBold;
@@ -53,36 +84,76 @@ class _PdfFonts {
 
 /// Top-level function for [compute] — builds PDF bytes in a background isolate.
 Future<Uint8List> _buildPdfInIsolate(
-  (
-    AnnualSummary,
-    List<Expense>,
-    DateTime,
-    PdfFontBundle,
-    Map<String, Dependent>,
-  )
-  args,
+  ({
+    AnnualSummary summary,
+    List<Expense> expenses,
+    DateTime now,
+    PdfFontBundle fonts,
+    Map<String, Dependent> dependentsById,
+    Map<String, List<ExportReceipt>> receiptsByExpenseId,
+    ExportOptions options,
+  })
+  request,
 ) {
-  final (summary, expenses, now, fonts, dependentsById) = args;
   return const ExportService().buildPdfBytes(
-    summary,
-    expenses,
-    now,
-    fonts,
-    dependentsById: dependentsById,
+    request.summary,
+    request.expenses,
+    request.now,
+    request.fonts,
+    dependentsById: request.dependentsById,
+    receiptsByExpenseId: request.receiptsByExpenseId,
+    options: request.options,
   );
 }
 
-/// Generates PDF and CSV export files for a given [AnnualSummary].
+Future<Uint8List> _buildMonthlyPdfInIsolate(
+  (MonthlySummary, _PeriodPdfInput) request,
+) async {
+  await initializeDateFormatting('pt_BR');
+  return const ExportService()._buildMonthlyPdf(request.$1, request.$2);
+}
+
+Future<Uint8List> _buildSearchPdfInIsolate(
+  (SearchFilter, _PeriodPdfInput) request,
+) => const ExportService()._buildSearchPdf(request.$1, request.$2);
+
+Uint8List _buildCsvInIsolate(
+  ({
+    List<Expense> expenses,
+    Set<String> expenseIdsWithReceipts,
+    Map<String, Dependent> dependentsById,
+    bool includeDependentColumn,
+  })
+  request,
+) => utf8.encode(
+  const ExportService().buildCsvContent(
+    request.expenses,
+    dependentsById: request.dependentsById,
+    expenseIdsWithReceipts: request.expenseIdsWithReceipts,
+    includeDependentColumn: request.includeDependentColumn,
+  ),
+);
+
+/// Generates annual, monthly and search PDF and CSV exports.
 class ExportService {
-  const ExportService();
+  const ExportService({ReceiptDao? receiptDao}) : _receiptDao = receiptDao;
+
+  final ReceiptDao? _receiptDao;
 
   static final _currencyFormat = NumberFormat.currency(
     locale: 'pt_BR',
     symbol: r'R$',
   );
   static final _dateFormat = DateFormat('dd/MM/yyyy');
-  static final _csvDateFormat = DateFormat('yyyy-MM-dd');
-  static final _timestampFormat = DateFormat('yyyyMMdd_HHmmss');
+  static final _monthKey = DateFormat('yyyy-MM', 'en_US');
+  static final _percentFormat = NumberFormat.decimalPatternDigits(
+    locale: 'pt_BR',
+    decimalDigits: 1,
+  );
+  static const _pageMargin = pw.EdgeInsets.symmetric(
+    horizontal: 40,
+    vertical: 36,
+  );
 
   // ── Design tokens ────────────────────────────────────────────────────────
 
@@ -113,6 +184,44 @@ class ExportService {
   static String _categoryInitial(DeductionCategory cat) =>
       cat.label[0].toUpperCase();
 
+  /// Loads attachment records in one query and retains legacy receipt paths.
+  Future<Map<String, List<ExportReceipt>>> resolveReceipts(
+    List<Expense> expenses,
+  ) async {
+    final records = await _receiptDao?.getReceiptsByExpenseIds([
+      for (final expense in expenses) expense.id,
+    ]);
+    final resolved = <String, List<ExportReceipt>>{};
+    for (final expense in expenses) {
+      final receipts = [
+        for (final receipt in records?[expense.id] ?? const <Receipt>[])
+          (localPath: receipt.localPath, mimeType: receipt.mimeType),
+      ];
+      _appendLegacyReceipt(expense, receipts);
+      if (receipts.isNotEmpty) resolved[expense.id] = receipts;
+    }
+    return resolved;
+  }
+
+  static void _appendLegacyReceipt(
+    Expense expense,
+    List<ExportReceipt> receipts,
+  ) {
+    final legacyPath = expense.receiptPath;
+    if (legacyPath != null &&
+        legacyPath.trim().isNotEmpty &&
+        !receipts.any((receipt) => receipt.localPath == legacyPath)) {
+      receipts.add((localPath: legacyPath, mimeType: null));
+    }
+  }
+
+  static bool _hasReceipt(
+    Expense expense,
+    Set<String> expenseIdsWithReceipts,
+  ) =>
+      expenseIdsWithReceipts.contains(expense.id) ||
+      (expense.receiptPath?.trim().isNotEmpty ?? false);
+
   // ── PDF generation ───────────────────────────────────────────────────────
 
   /// Generates a PDF report and saves it to the temp directory.
@@ -123,83 +232,439 @@ class ExportService {
     AnnualSummary summary,
     List<Expense> expenses, {
     Map<String, Dependent> dependentsById = const {},
+    ExportOptions options = const ExportOptions(),
   }) async {
     final now = DateTime.now();
-    final fontBundle = PdfFontBundle(
-      regular: await rootBundle.load('assets/fonts/Inter-Regular.ttf'),
-      semiBold: await rootBundle.load('assets/fonts/Inter-SemiBold.ttf'),
-      bold: await rootBundle.load('assets/fonts/Inter-Bold.ttf'),
-    );
+    final receipts = await resolveReceipts(expenses);
     final bytes = await compute(
       _buildPdfInIsolate,
-      (summary, expenses, now, fontBundle, dependentsById),
+      (
+        summary: summary,
+        expenses: expenses,
+        now: now,
+        fonts: await PdfFontBundle.load(),
+        dependentsById: dependentsById,
+        receiptsByExpenseId: receipts,
+        options: options,
+      ),
     );
-    final dir = await getTemporaryDirectory();
-    final fileName =
-        'DeduzAi_IR_${summary.fiscalYear}_${_timestampFormat.format(now)}.pdf';
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsBytes(bytes);
-    return file;
+    final timestamp = ExportFilenameHelper.timestamp(now);
+    return writeTemporaryExport(
+      'DeduzAi_IR_${summary.fiscalYear}_$timestamp.pdf',
+      bytes,
+    );
   }
 
   /// Builds the PDF document bytes (called from isolate).
-  @visibleForTesting
   Future<Uint8List> buildPdfBytes(
     AnnualSummary summary,
     List<Expense> expenses,
     DateTime now,
     PdfFontBundle fontBundle, {
     Map<String, Dependent> dependentsById = const {},
+    Map<String, List<ExportReceipt>> receiptsByExpenseId = const {},
+    ExportOptions options = const ExportOptions(),
   }) async {
     final fonts = _PdfFonts(fontBundle);
-    final theme = pw.ThemeData.withFont(
-      base: fonts.regular,
-      bold: fonts.bold,
+    final doc = _pdfDocument(fonts);
+    final groupedByCategory = _groupByCategory(expenses);
+    final expenseIdsWithReceipts = receiptsByExpenseId.keys.toSet();
+
+    _addReportPages(
+      doc,
+      now,
+      fonts,
+      subtitle: 'Relatório de Despesas Dedutíveis · IR ${summary.fiscalYear}',
+      options: options,
+      stats: [
+        ('Despesas', expenses.length.toString()),
+        ('Categorias', summary.categories.length.toString()),
+        ('Total Gasto', _formatCurrency(summary.totalInCents)),
+        ('Total Dedutível', _formatCurrency(summary.totalDeductibleInCents)),
+      ],
+      expenseCount: expenses.length,
+      body: [
+        ..._buildCategorySections(
+          summary.categories,
+          groupedByCategory,
+          fonts,
+          expenseIdsWithReceipts,
+          annualDependents: dependentsById,
+        ),
+        if (summary.dependentCount > 0)
+          _buildDependentDeduction(summary, fonts),
+        pw.SizedBox(height: 20),
+        _buildTotalRow(
+          'Total Dedutível Geral',
+          summary.totalDeductibleInCents,
+          fonts,
+        ),
+      ],
     );
 
-    final doc = pw.Document(theme: theme);
-
-    final groupedByCategory = <DeductionCategory, List<Expense>>{};
-    for (final expense in expenses) {
-      final category = _parseCategory(expense.category);
-      groupedByCategory.putIfAbsent(category, () => []).add(expense);
+    if (options.includeReceiptAppendix) {
+      _addReceiptAppendix(
+        doc,
+        [
+          for (final category in summary.categories)
+            ...?groupedByCategory[category.category],
+        ],
+        receiptsByExpenseId,
+        now,
+        fonts,
+      );
     }
 
+    return doc.save();
+  }
+
+  /// Generates both period formats from the selected month's active expenses.
+  Future<File> generateMonthlyCsv(
+    MonthlySummary summary,
+    List<Expense> expenses,
+  ) {
+    final scoped = _expensesInMonth(expenses, summary.year, summary.month);
+    final period = _monthKey.format(DateTime(summary.year, summary.month));
+    final timestamp = ExportFilenameHelper.timestamp(DateTime.now());
+    return _generateCsv(
+      scoped,
+      'DeduzAi_Mensal_${period}_$timestamp.csv',
+      includeDependentColumn: false,
+    );
+  }
+
+  Future<File> generateMonthlyPdf(
+    MonthlySummary summary,
+    List<Expense> expenses,
+  ) async {
+    final scoped = _expensesInMonth(expenses, summary.year, summary.month);
+    final input = await _preparePeriodPdf(scoped);
+    final bytes = await compute(_buildMonthlyPdfInIsolate, (summary, input));
+    final period = _monthKey.format(DateTime(summary.year, summary.month));
+    final timestamp = ExportFilenameHelper.timestamp(input.generatedAt);
+    return writeTemporaryExport(
+      'DeduzAi_Mensal_${period}_$timestamp.pdf',
+      bytes,
+    );
+  }
+
+  Future<File> generateSearchCsv(List<Expense> expenses) {
+    final timestamp = ExportFilenameHelper.timestamp(DateTime.now());
+    return _generateCsv(
+      expenses,
+      'DeduzAi_Busca_$timestamp.csv',
+      includeDependentColumn: false,
+    );
+  }
+
+  Future<File> generateSearchPdf(
+    SearchFilter filter,
+    List<Expense> expenses,
+  ) async {
+    final input = await _preparePeriodPdf(expenses);
+    final bytes = await compute(_buildSearchPdfInIsolate, (filter, input));
+    final timestamp = ExportFilenameHelper.timestamp(input.generatedAt);
+    return writeTemporaryExport('DeduzAi_Busca_$timestamp.pdf', bytes);
+  }
+
+  List<Expense> _expensesInMonth(List<Expense> expenses, int year, int month) =>
+      expenses
+          .where(
+            (expense) =>
+                expense.deletedAt == null &&
+                expense.date.year == year &&
+                expense.date.month == month,
+          )
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  Future<_PeriodPdfInput> _preparePeriodPdf(List<Expense> expenses) async {
+    final generatedAt = DateTime.now();
+    final receipts = await resolveReceipts(expenses);
+    return (
+      expenses: expenses,
+      generatedAt: generatedAt,
+      fontBundle: await PdfFontBundle.load(),
+      expenseIdsWithReceipts: receipts.keys.toSet(),
+    );
+  }
+
+  Future<Uint8List> _buildMonthlyPdf(
+    MonthlySummary summary,
+    _PeriodPdfInput input,
+  ) {
+    final fonts = _PdfFonts(input.fontBundle);
+    final doc = _pdfDocument(fonts);
+    final month = DateFormat('MMMM/yyyy', 'pt_BR').format(
+      DateTime(summary.year, summary.month),
+    );
+    final period = '${month[0].toUpperCase()}${month.substring(1)}';
+    final percent = summary.percentChangeVsPrev;
+    final stats = [
+      ('Despesas', input.expenses.length.toString()),
+      ('Categorias', summary.categories.length.toString()),
+      if (percent != null)
+        (
+          'Variação vs. mês anterior',
+          '${percent > 0 ? '+' : ''}${_percentFormat.format(percent)}%',
+        ),
+      ('Total do Mês', _formatCurrency(summary.totalInCents)),
+    ];
+
+    _addReportPages(
+      doc,
+      input.generatedAt,
+      fonts,
+      subtitle: 'Relatório Mensal · $period',
+      stats: stats,
+      expenseCount: input.expenses.length,
+      body: [
+        ..._buildCategorySections(
+          summary.categories,
+          _groupByCategory(input.expenses),
+          fonts,
+          input.expenseIdsWithReceipts,
+        ),
+        _buildTotalRow('Total do Mês', summary.totalInCents, fonts),
+      ],
+    );
+    return doc.save();
+  }
+
+  Future<Uint8List> _buildSearchPdf(
+    SearchFilter filter,
+    _PeriodPdfInput input,
+  ) {
+    final fonts = _PdfFonts(input.fontBundle);
+    final doc = _pdfDocument(fonts);
+    final total = input.expenses.fold(0, (sum, e) => sum + e.amountInCents);
+    final filters = SearchFilterSummaryFormatter.format(filter);
+
+    _addReportPages(
+      doc,
+      input.generatedAt,
+      fonts,
+      subtitle: 'Relatório de Busca',
+      stats: [
+        ('Despesas encontradas', input.expenses.length.toString()),
+        ('Total Filtrado', _formatCurrency(total)),
+      ],
+      expenseCount: input.expenses.length,
+      body: [
+        pw.Container(
+          color: _grey50,
+          padding: const pw.EdgeInsets.all(10),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'Filtros aplicados',
+                style: pw.TextStyle(font: fonts.semiBold, fontSize: 10),
+              ),
+              pw.SizedBox(height: 4),
+              for (final line in filters)
+                pw.Text(line, style: const pw.TextStyle(fontSize: 9)),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 8),
+        _buildExpenseTable(
+          input.expenses,
+          fonts,
+          _green700,
+          input.expenseIdsWithReceipts,
+          extraColumn: (
+            title: 'CATEGORIA',
+            width: 105,
+            value: (expense) => ExportFilenameHelper.categoryOf(expense).label,
+          ),
+        ),
+        pw.SizedBox(height: 18),
+        _buildTotalRow('Total Filtrado', total, fonts),
+      ],
+    );
+    return doc.save();
+  }
+
+  static String _formatCurrency(int cents) =>
+      _currencyFormat.format(cents / 100);
+
+  Map<DeductionCategory, List<Expense>> _groupByCategory(
+    List<Expense> expenses,
+  ) {
+    final grouped = <DeductionCategory, List<Expense>>{};
+    for (final expense in expenses) {
+      grouped
+          .putIfAbsent(ExportFilenameHelper.categoryOf(expense), () => [])
+          .add(expense);
+    }
+    return grouped;
+  }
+
+  pw.Document _pdfDocument(_PdfFonts fonts) => pw.Document(
+    theme: pw.ThemeData.withFont(base: fonts.regular, bold: fonts.bold),
+  );
+
+  void _addReportPages(
+    pw.Document doc,
+    DateTime generatedAt,
+    _PdfFonts fonts, {
+    required String subtitle,
+    required List<(String, String)> stats,
+    required int expenseCount,
+    required List<pw.Widget> body,
+    ExportOptions options = const ExportOptions(),
+  }) {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 36),
-        header: (_) => _buildPdfHeader(summary, now, fonts),
-        footer: (ctx) => _buildPdfFooter(ctx, now, fonts),
-        build: (ctx) => [
-          ..._buildCategorySections(
-            summary,
-            groupedByCategory,
-            fonts,
-            dependentsById,
-          ),
-          pw.SizedBox(height: 20),
-          _buildTotalRow(summary, fonts),
-        ],
+        margin: _pageMargin,
+        maxPages: expenseCount + 20,
+        header: (_) => _buildPdfHeader(
+          subtitle: subtitle,
+          generatedAt: generatedAt,
+          fonts: fonts,
+          quickStats: _buildQuickStats(stats, fonts),
+          options: options,
+        ),
+        footer: (context) => _buildPdfFooter(context, generatedAt, fonts),
+        build: (_) => body,
       ),
     );
+  }
 
-    return doc.save();
+  void _addReceiptAppendix(
+    pw.Document document,
+    List<Expense> expenses,
+    Map<String, List<ExportReceipt>> receiptsByExpenseId,
+    DateTime generatedAt,
+    _PdfFonts fonts,
+  ) {
+    var addedPage = false;
+    for (final expense in expenses) {
+      final receipts = [...?receiptsByExpenseId[expense.id]];
+      _appendLegacyReceipt(expense, receipts);
+      for (final receipt in receipts) {
+        final extension = ExportFilenameHelper.receiptExtension(
+          receipt.localPath,
+          mimeType: receipt.mimeType,
+        );
+        if (extension == 'pdf') continue;
+        final image = _loadReceiptImage(receipt.localPath);
+        _addAppendixPage(
+          document,
+          generatedAt,
+          fonts,
+          expense: expense,
+          image: image,
+        );
+        addedPage = true;
+      }
+    }
+
+    if (!addedPage) _addAppendixPage(document, generatedAt, fonts);
+  }
+
+  pw.ImageProvider? _loadReceiptImage(String localPath) {
+    try {
+      final bytes = File(localPath).readAsBytesSync();
+      final decoder = img.findDecoderForData(bytes);
+      // Decode the full frame here so malformed data fails before PDF layout.
+      final decoded = decoder?.decode(bytes, frame: 0);
+      if (decoded == null) return null;
+      if (decoder is img.JpegDecoder) return pw.MemoryImage(bytes);
+
+      final oriented = decoded.exif.imageIfd.hasOrientation
+          ? img.bakeOrientation(decoded)
+          : decoded;
+      const maxPixels = 1600;
+      if (oriented.width <= maxPixels && oriented.height <= maxPixels) {
+        return pw.ImageImage(oriented);
+      }
+      final landscape = oriented.width >= oriented.height;
+      return pw.ImageImage(
+        img.copyResize(
+          oriented,
+          width: landscape ? maxPixels : null,
+          height: landscape ? null : maxPixels,
+          interpolation: img.Interpolation.average,
+        ),
+      );
+    } on Object {
+      // Some image decoders throw on malformed input, even after header checks.
+      return null;
+    }
+  }
+
+  void _addAppendixPage(
+    pw.Document document,
+    DateTime generatedAt,
+    _PdfFonts fonts, {
+    Expense? expense,
+    pw.ImageProvider? image,
+  }) {
+    document.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: _pageMargin,
+        build: (context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Anexo de Comprovantes',
+              style: pw.TextStyle(
+                font: fonts.bold,
+                fontSize: 18,
+                color: _green800,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            if (expense == null)
+              pw.Text('Nenhum comprovante em imagem.')
+            else ...[
+              pw.Text(
+                ExportFilenameHelper.expenseLabel(expense),
+                style: pw.TextStyle(font: fonts.semiBold, fontSize: 12),
+                maxLines: 4,
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                '${_dateFormat.format(expense.date)} · '
+                '${ExportFilenameHelper.categoryOf(expense).label} · '
+                '${_currencyFormat.format(expense.amountInCents / 100)}',
+                style: pw.TextStyle(font: fonts.regular, fontSize: 10),
+              ),
+              pw.SizedBox(height: 12),
+              if (image == null)
+                pw.Text('Comprovante indisponível no dispositivo')
+              else
+                pw.Container(
+                  constraints: const pw.BoxConstraints(maxHeight: 520),
+                  child: pw.Image(image),
+                ),
+            ],
+            pw.Spacer(),
+            _buildPdfFooter(context, generatedAt, fonts),
+          ],
+        ),
+      ),
+    );
   }
 
   // ── CSV generation ───────────────────────────────────────────────────────
 
   /// Builds the full CSV content string (including UTF-8 BOM for Excel).
-  @visibleForTesting
   String buildCsvContent(
     List<Expense> expenses, {
     Map<String, Dependent> dependentsById = const {},
+    Set<String> expenseIdsWithReceipts = const {},
+    bool includeDependentColumn = true,
   }) {
     final rows = <List<dynamic>>[
       [
         'data',
         'categoria',
-        'dependente',
+        if (includeDependentColumn) 'dependente',
         'beneficiario',
         'cnpj',
         'valor',
@@ -208,20 +673,20 @@ class ExportService {
       ],
       ...expenses.map((e) {
         final amountReais = e.amountInCents / 100;
-        final dependentLabel = resolveDependentLabel(
-          e.dependentId,
-          dependentsById,
-          markDeleted: false,
-        );
         return [
-          _csvDateFormat.format(e.date),
-          _parseCategory(e.category).label,
-          dependentLabel,
+          ExportFilenameHelper.isoDate(e.date),
+          ExportFilenameHelper.categoryOf(e).label,
+          if (includeDependentColumn)
+            resolveDependentLabel(
+              e.dependentId,
+              dependentsById,
+              markDeleted: false,
+            ),
           e.beneficiario ?? '',
           e.cnpj ?? '',
           amountReais.toStringAsFixed(2),
           e.description,
-          if (e.receiptPath != null) 'sim' else 'nao',
+          if (_hasReceipt(e, expenseIdsWithReceipts)) 'sim' else 'nao',
         ];
       }),
     ];
@@ -239,27 +704,50 @@ class ExportService {
     List<Expense> expenses,
     int fiscalYear, {
     Map<String, Dependent> dependentsById = const {},
-  }) async {
-    final content = buildCsvContent(
+  }) {
+    final timestamp = ExportFilenameHelper.timestamp(DateTime.now());
+    return _generateCsv(
       expenses,
+      'DeduzAi_IR_${fiscalYear}_$timestamp.csv',
       dependentsById: dependentsById,
     );
-    final now = DateTime.now();
-    final dir = await getTemporaryDirectory();
-    final fileName =
-        'DeduzAi_IR_${fiscalYear}_${_timestampFormat.format(now)}.csv';
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsString(content);
-    return file;
+  }
+
+  Future<File> _generateCsv(
+    List<Expense> expenses,
+    String name, {
+    Map<String, Dependent> dependentsById = const {},
+    bool includeDependentColumn = true,
+  }) async {
+    final receipts = await resolveReceipts(expenses);
+    final content = await compute(
+      _buildCsvInIsolate,
+      (
+        expenses: expenses,
+        dependentsById: dependentsById,
+        expenseIdsWithReceipts: receipts.keys.toSet(),
+        includeDependentColumn: includeDependentColumn,
+      ),
+    );
+    return writeTemporaryExport(name, content);
   }
 
   // ── PDF header ───────────────────────────────────────────────────────────
 
-  pw.Widget _buildPdfHeader(
-    AnnualSummary summary,
-    DateTime generatedAt,
-    _PdfFonts fonts,
-  ) {
+  pw.Widget _buildPdfHeader({
+    required String subtitle,
+    required DateTime generatedAt,
+    required _PdfFonts fonts,
+    required pw.Widget quickStats,
+    ExportOptions options = const ExportOptions(),
+  }) {
+    final name = options.taxpayerName?.trim();
+    final cpf = ExportFilenameHelper.formatCpf(options.taxpayerCpf);
+    final detailsStyle = pw.TextStyle(
+      font: fonts.regular,
+      fontSize: 8.5,
+      color: _grey500,
+    );
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -276,55 +764,61 @@ class ExportService {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  'DeduzAí',
-                  style: pw.TextStyle(
-                    font: fonts.bold,
-                    fontSize: 22,
-                    color: _green800,
+            pw.Expanded(
+              flex: 3,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'DeduzAí',
+                    style: pw.TextStyle(
+                      font: fonts.bold,
+                      fontSize: 22,
+                      color: _green800,
+                    ),
                   ),
-                ),
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  'Relatório de Despesas Dedutíveis · IR ${summary.fiscalYear}',
-                  style: pw.TextStyle(
-                    font: fonts.regular,
-                    fontSize: 10,
-                    color: _textSecondary,
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    subtitle,
+                    style: pw.TextStyle(
+                      font: fonts.regular,
+                      fontSize: 10,
+                      color: _textSecondary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text(
-                  'Gerado em ${_dateFormat.format(generatedAt)}',
-                  style: pw.TextStyle(
-                    font: fonts.regular,
-                    fontSize: 8.5,
-                    color: _grey500,
+            pw.SizedBox(width: 12),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(
+                    'Gerado em ${_dateFormat.format(generatedAt)}',
+                    style: detailsStyle,
                   ),
-                ),
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  'CPF: ***.***.***-**',
-                  style: pw.TextStyle(
-                    font: fonts.regular,
-                    fontSize: 8.5,
-                    color: _grey500,
-                  ),
-                ),
-              ],
+                  if (name != null && name.isNotEmpty) ...[
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'Contribuinte: $name',
+                      style: detailsStyle,
+                      textAlign: pw.TextAlign.right,
+                    ),
+                  ],
+                  if (cpf != null) ...[
+                    pw.SizedBox(height: 2),
+                    pw.Text('CPF: $cpf', style: detailsStyle),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
         pw.SizedBox(height: 10),
         // Summary quick-stats bar
-        _buildQuickStats(summary, fonts),
+        quickStats,
         pw.SizedBox(height: 12),
         pw.Divider(thickness: 0.5, color: _grey200),
         pw.SizedBox(height: 8),
@@ -332,10 +826,7 @@ class ExportService {
     );
   }
 
-  /// Compact stats row: total expenses count, categories, total amount.
-  pw.Widget _buildQuickStats(AnnualSummary summary, _PdfFonts fonts) {
-    final totalExpenses = summary.categories.fold(0, (s, c) => s + c.count);
-
+  pw.Widget _buildQuickStats(List<(String, String)> stats, _PdfFonts fonts) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: pw.BoxDecoration(
@@ -345,30 +836,15 @@ class ExportService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
         children: [
-          _statCell(
-            'Despesas',
-            totalExpenses.toString(),
-            fonts,
-          ),
-          _statDivider(),
-          _statCell(
-            'Categorias',
-            summary.categories.length.toString(),
-            fonts,
-          ),
-          _statDivider(),
-          _statCell(
-            'Total Gasto',
-            _currencyFormat.format(summary.totalInCents / 100),
-            fonts,
-          ),
-          _statDivider(),
-          _statCell(
-            'Total Dedutível',
-            _currencyFormat.format(summary.totalDeductibleInCents / 100),
-            fonts,
-            valueColor: _green800,
-          ),
+          for (final (index, (label, value)) in stats.indexed) ...[
+            if (index > 0) _statDivider(),
+            _statCell(
+              label,
+              value,
+              fonts,
+              valueColor: index == stats.length - 1 ? _green800 : null,
+            ),
+          ],
         ],
       ),
     );
@@ -451,18 +927,28 @@ class ExportService {
   // ── Category sections ────────────────────────────────────────────────────
 
   List<pw.Widget> _buildCategorySections(
-    AnnualSummary summary,
+    List<CategorySummary> categories,
     Map<DeductionCategory, List<Expense>> grouped,
     _PdfFonts fonts,
-    Map<String, Dependent> dependentsById,
-  ) {
+    Set<String> expenseIdsWithReceipts, {
+    Map<String, Dependent>? annualDependents,
+  }) {
     final widgets = <pw.Widget>[];
+    final personColumn = annualDependents == null
+        ? null
+        : (
+            title: 'PESSOA',
+            width: 82.0,
+            value: (Expense expense) => resolveDependentLabel(
+              expense.dependentId,
+              annualDependents,
+              markDeleted: false,
+            ),
+          );
 
-    for (final categorySummary in summary.categories) {
-      final categoryExpenses =
-          grouped[categorySummary.category] ?? [];
-      final catColor =
-          _categoryColors[categorySummary.category] ?? _green700;
+    for (final categorySummary in categories) {
+      final categoryExpenses = grouped[categorySummary.category] ?? [];
+      final catColor = _categoryColors[categorySummary.category] ?? _green700;
       final subtotalFormatted = _currencyFormat.format(
         categorySummary.totalInCents / 100,
       );
@@ -520,37 +1006,19 @@ class ExportService {
           ),
         )
         ..add(pw.SizedBox(height: 8))
-        // ── Expense table (clean, minimal borders) ──
         ..add(
-          pw.Table(
-            border: pw.TableBorder(
-              horizontalInside:
-                  pw.BorderSide(color: _grey200, width: 0.5),
-              bottom: pw.BorderSide(color: _grey200, width: 0.5),
-            ),
-            columnWidths: {
-              0: const pw.FixedColumnWidth(62),
-              1: const pw.FixedColumnWidth(82),
-              2: const pw.FlexColumnWidth(),
-              3: const pw.FixedColumnWidth(76),
-              4: const pw.FixedColumnWidth(32),
-            },
-            children: [
-              _tableHeaderRow(fonts, catColor),
-              ...categoryExpenses.indexed.map(
-                (entry) => _tableDataRow(
-                  entry.$2,
-                  entry.$1,
-                  fonts,
-                  dependentsById,
-                ),
-              ),
-            ],
+          _buildExpenseTable(
+            categoryExpenses,
+            fonts,
+            catColor,
+            expenseIdsWithReceipts,
+            extraColumn: personColumn,
           ),
         )
         ..add(pw.SizedBox(height: 6));
 
-      if (categorySummary.personBreakdowns.isNotEmpty) {
+      if (annualDependents != null &&
+          categorySummary.personBreakdowns.isNotEmpty) {
         widgets
           ..add(_buildPersonBreakdownBlock(categorySummary, fonts))
           ..add(pw.SizedBox(height: 6));
@@ -583,8 +1051,8 @@ class ExportService {
                       color: _textPrimary,
                     ),
                   ),
-                  if (categorySummary.surplusInCents !=
-                      null) ...[
+                  if (annualDependents != null &&
+                      categorySummary.surplusInCents != null) ...[
                     pw.SizedBox(height: 3),
                     pw.Row(
                       mainAxisSize: pw.MainAxisSize.min,
@@ -732,7 +1200,45 @@ class ExportService {
     );
   }
 
-  pw.TableRow _tableHeaderRow(_PdfFonts fonts, PdfColor accentColor) {
+  pw.Table _buildExpenseTable(
+    List<Expense> expenses,
+    _PdfFonts fonts,
+    PdfColor accentColor,
+    Set<String> expenseIdsWithReceipts, {
+    _ExpenseTableColumn? extraColumn,
+  }) {
+    final widths = [
+      const pw.FixedColumnWidth(62),
+      if (extraColumn != null) pw.FixedColumnWidth(extraColumn.width),
+      const pw.FlexColumnWidth(),
+      const pw.FixedColumnWidth(76),
+      const pw.FixedColumnWidth(44),
+    ];
+    return pw.Table(
+      border: pw.TableBorder(
+        horizontalInside: pw.BorderSide(color: _grey200, width: 0.5),
+        bottom: pw.BorderSide(color: _grey200, width: 0.5),
+      ),
+      columnWidths: {for (final (index, width) in widths.indexed) index: width},
+      children: [
+        _tableHeaderRow(fonts, accentColor, extraColumn?.title),
+        for (final (index, expense) in expenses.indexed)
+          _tableDataRow(
+            expense,
+            index,
+            fonts,
+            extraValue: extraColumn?.value(expense),
+            hasReceipt: _hasReceipt(expense, expenseIdsWithReceipts),
+          ),
+      ],
+    );
+  }
+
+  pw.TableRow _tableHeaderRow(
+    _PdfFonts fonts,
+    PdfColor accentColor,
+    String? extraTitle,
+  ) {
     pw.Widget cell(String text, {pw.Alignment? align}) {
       return pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -749,6 +1255,7 @@ class ExportService {
     }
 
     return pw.TableRow(
+      repeat: true,
       decoration: pw.BoxDecoration(
         border: pw.Border(
           bottom: pw.BorderSide(color: accentColor, width: 1.5),
@@ -756,7 +1263,7 @@ class ExportService {
       ),
       children: [
         cell('DATA'),
-        cell('PESSOA'),
+        if (extraTitle != null) cell(extraTitle),
         cell('BENEFICIÁRIO / CNPJ'),
         cell('VALOR', align: pw.Alignment.centerRight),
         cell('COMP.', align: pw.Alignment.center),
@@ -767,16 +1274,12 @@ class ExportService {
   pw.TableRow _tableDataRow(
     Expense e,
     int index,
-    _PdfFonts fonts,
-    Map<String, Dependent> dependentsById,
-  ) {
+    _PdfFonts fonts, {
+    required bool hasReceipt,
+    String? extraValue,
+  }) {
     final rowColor = index.isOdd ? _grey50 : PdfColors.white;
     final hasCnpj = e.cnpj != null && e.cnpj!.isNotEmpty;
-    final personLabel = resolveDependentLabel(
-      e.dependentId,
-      dependentsById,
-      markDeleted: false,
-    );
 
     return pw.TableRow(
       decoration: pw.BoxDecoration(color: rowColor),
@@ -793,18 +1296,18 @@ class ExportService {
             ),
           ),
         ),
-        // Person (Titular / Dependent name)
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          child: pw.Text(
-            personLabel,
-            style: pw.TextStyle(
-              font: fonts.regular,
-              fontSize: 8,
-              color: _textPrimary,
+        if (extraValue != null)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            child: pw.Text(
+              extraValue,
+              style: pw.TextStyle(
+                font: fonts.regular,
+                fontSize: 8,
+                color: _textPrimary,
+              ),
             ),
           ),
-        ),
         // Beneficiary + CNPJ
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
@@ -812,7 +1315,7 @@ class ExportService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                e.beneficiario ?? e.description,
+                ExportFilenameHelper.expenseLabel(e),
                 style: pw.TextStyle(
                   font: fonts.regular,
                   fontSize: 8.5,
@@ -855,20 +1358,16 @@ class ExportService {
             width: 14,
             height: 14,
             decoration: pw.BoxDecoration(
-              color: e.receiptPath != null
-                  ? PdfColor.fromHex('#E8F5E9')
-                  : PdfColor.fromHex('#FBE9E7'),
+              color: hasReceipt ? _green50 : PdfColor.fromHex('#FBE9E7'),
               shape: pw.BoxShape.circle,
             ),
             alignment: pw.Alignment.center,
             child: pw.Text(
-              e.receiptPath != null ? 'S' : 'N',
+              hasReceipt ? 'S' : 'N',
               style: pw.TextStyle(
                 font: fonts.bold,
                 fontSize: 6.5,
-                color: e.receiptPath != null
-                    ? _green800
-                    : PdfColor.fromHex('#D84315'),
+                color: hasReceipt ? _green800 : PdfColor.fromHex('#D84315'),
               ),
             ),
           ),
@@ -879,10 +1378,17 @@ class ExportService {
 
   // ── Grand total ──────────────────────────────────────────────────────────
 
-  pw.Widget _buildTotalRow(AnnualSummary summary, _PdfFonts fonts) {
-    final formatted = _currencyFormat.format(
-      summary.totalDeductibleInCents / 100,
+  pw.Widget _buildDependentDeduction(AnnualSummary summary, _PdfFonts fonts) {
+    final deduction = _currencyFormat.format(
+      summary.dependentDeductionInCents / 100,
     );
+    return pw.Text(
+      'Dedução por dependentes (${summary.dependentCount}): $deduction',
+      style: pw.TextStyle(font: fonts.semiBold, fontSize: 9.5),
+    );
+  }
+
+  pw.Widget _buildTotalRow(String label, int cents, _PdfFonts fonts) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: pw.BoxDecoration(
@@ -893,7 +1399,7 @@ class ExportService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'Total Dedutível Geral',
+            label,
             style: pw.TextStyle(
               font: fonts.semiBold,
               fontSize: 13,
@@ -901,7 +1407,7 @@ class ExportService {
             ),
           ),
           pw.Text(
-            formatted,
+            _formatCurrency(cents),
             style: pw.TextStyle(
               font: fonts.bold,
               fontSize: 15,
@@ -920,12 +1426,5 @@ class ExportService {
     if (d.length != 14) return raw;
     return '${d.substring(0, 2)}.${d.substring(2, 5)}.${d.substring(5, 8)}'
         '/${d.substring(8, 12)}-${d.substring(12)}';
-  }
-
-  DeductionCategory _parseCategory(String raw) {
-    return DeductionCategory.values.firstWhere(
-      (c) => c.name == raw,
-      orElse: () => DeductionCategory.saude,
-    );
   }
 }

@@ -1,4 +1,3 @@
-import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/features/annual_summary/domain/annual_summary_service.dart';
@@ -51,10 +50,3 @@ final StreamProviderFamily<AnnualSummary, int> annualSummaryProvider =
             ),
           );
     });
-
-/// Raw expenses for a given fiscal year — used by the export service to build
-/// exports.
-final FutureProviderFamily<List<Expense>, int> expensesForYearProvider =
-    FutureProvider.family<List<Expense>, int>(
-      (ref, year) => ref.watch(expenseDaoProvider).watchByYear(year).first,
-    );
