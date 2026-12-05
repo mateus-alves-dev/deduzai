@@ -1,3 +1,4 @@
+import 'package:deduzai/core/theme/app_colors.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
@@ -32,9 +33,11 @@ class BackupRestoreScreen extends ConsumerWidget {
                   lastBackupAsync: lastBackupAsync,
                   dateTimeFormat: _dateTimeFormat,
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                _RetentionCard(colorScheme: colorScheme),
+                const SizedBox(height: AppSpacing.sm),
+                const _UnencryptedBackupNoticeCard(),
                 const SizedBox(height: AppSpacing.md),
-                _RetentionAndPrivacyCard(colorScheme: colorScheme),
-                const SizedBox(height: AppSpacing.lg),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -294,8 +297,8 @@ class _LastBackupStatusCard extends StatelessWidget {
   }
 }
 
-class _RetentionAndPrivacyCard extends StatelessWidget {
-  const _RetentionAndPrivacyCard({required this.colorScheme});
+class _RetentionCard extends StatelessWidget {
+  const _RetentionCard({required this.colorScheme});
 
   final ColorScheme colorScheme;
 
@@ -335,14 +338,63 @@ class _RetentionAndPrivacyCard extends StatelessWidget {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UnencryptedBackupNoticeCard extends StatelessWidget {
+  const _UnencryptedBackupNoticeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final warningColor = isDark ? AppColors.warningDark : AppColors.warning;
+    final warningBg =
+        isDark ? AppColors.warningBgDark : AppColors.warningBgLight;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: warningBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: warningColor.withValues(alpha: 0.3)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.lock_open_outlined,
+                  size: 20,
+                  color: warningColor,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Aviso de privacidade do backup',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: warningColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Como o arquivo .zip não é criptografado e contém dados '
-              'fiscais e recibos médicos, salve-o em um local privado e '
-              'seguro de sua preferência (iCloud Drive, Google Drive ou '
-              'armazenamento pessoal).',
+              'O arquivo .zip exportado não é criptografado nem protegido '
+              'por senha e contém dados fiscais e comprovantes sensíveis. '
+              'Guarde-o apenas em um local privado e confiável (como iCloud '
+              'Drive, Google Drive pessoal ou armazenamento seguro) e evite '
+              'enviá-lo por canais públicos ou compartilhados.',
               style: AppTextStyles.bodyMedium.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ],

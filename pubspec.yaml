@@ -1,7 +1,7 @@
 name: deduzai
 description: "DeduzAí - Registro de gastos dedutíveis para o Imposto de Renda"
 publish_to: "none"
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.11.3
