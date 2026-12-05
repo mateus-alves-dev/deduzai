@@ -1,12 +1,13 @@
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
-import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:deduzai/features/expense_list/presentation/providers/expense_list_provider.dart';
 import 'package:deduzai/features/expense_list/presentation/widgets/expense_list_tile.dart';
 import 'package:deduzai/features/notifications/presentation/widgets/notification_permission_banner.dart';
 import 'package:deduzai/features/recurring_expenses/presentation/widgets/due_recurring_banner.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -17,44 +18,73 @@ class ExpenseListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final expenseAsync = ref.watch(expenseListProvider);
+    final receiptIds = ref.watch(receiptExpenseIdsProvider).value ?? const {};
+    final year = DateTime.now().year;
 
-    return Scaffold(
-      appBar: DeduzaiAppBar(
-        title: 'Gastos',
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: 'Buscar',
-            onPressed: () => context.push('/search'),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: expenseAsync.when(
+          loading: () => Column(
+            children: [
+              _FiscalHeroHeader(
+                year: year,
+                totalCents: 0,
+                totalCount: 0,
+                withReceiptCount: 0,
+              ),
+              const Expanded(
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
           ),
-        ],
+          error: (e, _) => Column(
+            children: [
+              _FiscalHeroHeader(
+                year: year,
+                totalCents: 0,
+                totalCount: 0,
+                withReceiptCount: 0,
+              ),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      'Erro ao carregar gastos: $e',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          data: (expenses) => _GroupedExpenseList(
+            year: year,
+            expenses: expenses,
+            receiptIds: receiptIds,
+          ),
+        ),
       ),
-      body: expenseAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Erro ao carregar gastos: $e')),
-        data: (expenses) {
-          if (expenses.isEmpty) {
-            return const _EmptyState();
-          }
-          return _GroupedExpenseList(expenses: expenses);
-        },
-      ),
-      // floatingActionButton: FloatingActionButton.extended(
-      //   onPressed: () => context.push('/expenses/new'),
-      //   icon: const Icon(Icons.add),
-      //   label: const Text('Novo gasto'),
-      // ),
     );
   }
 }
 
 class _GroupedExpenseList extends StatelessWidget {
-  const _GroupedExpenseList({required this.expenses});
+  const _GroupedExpenseList({
+    required this.year,
+    required this.expenses,
+    required this.receiptIds,
+  });
 
+  final int year;
   final List<Expense> expenses;
+  final Set<String> receiptIds;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.deduzaiColors;
+
     // Group by month (expenses are already sorted by date desc)
     final groups = <String, List<Expense>>{};
     for (final expense in expenses) {
@@ -64,97 +94,277 @@ class _GroupedExpenseList extends StatelessWidget {
     final monthKeys = groups.keys.toList();
 
     final totalCents = expenses.fold<int>(0, (s, e) => s + e.amountInCents);
-    final year = DateTime.now().year;
+    final withReceiptCount = expenses
+        .where((e) => receiptIds.contains(e.id))
+        .length;
 
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
-          child: _YearSummaryHeader(
+          child: _FiscalHeroHeader(
             year: year,
             totalCents: totalCents,
-            count: expenses.length,
+            totalCount: expenses.length,
+            withReceiptCount: withReceiptCount,
           ),
         ),
+        const SliverToBoxAdapter(child: _QuickCaptureBar()),
         const SliverToBoxAdapter(child: DueRecurringBanner()),
         const SliverToBoxAdapter(child: NotificationPermissionBanner()),
-        for (final monthKey in monthKeys) ...[
-          SliverToBoxAdapter(
-            child: _MonthSectionHeader(
-              monthKey: monthKey,
-              expenses: groups[monthKey]!,
+        if (expenses.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: _EmptyLedgerState(),
+          )
+        else ...[
+          for (final monthKey in monthKeys) ...[
+            SliverToBoxAdapter(
+              child: _MonthSectionHeader(
+                monthKey: monthKey,
+                expenses: groups[monthKey]!,
+              ),
             ),
-          ),
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) {
-                final expense = groups[monthKey]![i];
-                return ExpenseListTile(
-                  expense: expense,
-                  onTap: () => context.push('/expenses/${expense.id}'),
-                );
-              },
-              childCount: groups[monthKey]!.length,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tokens.ledgerSurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: tokens.ledgerBorder),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < groups[monthKey]!.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: tokens.ledgerDivider,
+                              indent: 36,
+                            ),
+                          ExpenseListTile(
+                            expense: groups[monthKey]![i],
+                            isGrouped: true,
+                            onTap: () => context.push(
+                              '/expenses/${groups[monthKey]![i].id}',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
+          const SliverPadding(padding: EdgeInsets.only(bottom: AppSpacing.xl)),
         ],
-        // Bottom padding so FAB doesn't cover last item
-        const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
       ],
     );
   }
 }
 
-class _YearSummaryHeader extends StatelessWidget {
-  const _YearSummaryHeader({
+class _FiscalHeroHeader extends StatelessWidget {
+  const _FiscalHeroHeader({
     required this.year,
     required this.totalCents,
-    required this.count,
+    required this.totalCount,
+    required this.withReceiptCount,
   });
 
   final int year;
   final int totalCents;
-  final int count;
+  final int totalCount;
+  final int withReceiptCount;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final tokens = context.deduzaiColors;
     final formatted = NumberFormat.currency(
       locale: 'pt_BR',
       symbol: r'R$',
     ).format(totalCents / 100);
+    final coverage = totalCount > 0 ? withReceiptCount / totalCount : 0.0;
+    final coveragePercent = (coverage * 100).round();
 
-    return Card(
-      margin: const EdgeInsets.all(AppSpacing.md),
-      color: theme.colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Total dedutível $year',
-              style: AppTextStyles.labelMedium.copyWith(
-                color: theme.colorScheme.onPrimaryContainer,
+    return Container(
+      width: double.infinity,
+      color: tokens.heroSurface,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            20,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top bar row
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'DeduzAí · Extrato IR',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: tokens.heroOnSurface.withValues(alpha: 0.86),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.heroCardSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: tokens.heroCardBorder),
+                    ),
+                    child: Text(
+                      'IRPF $year',
+                      style: AppTextStyles.labelMedium.copyWith(
+                        color: tokens.heroOnSurface,
+                        fontFeatures: AppTextStyles.tabularFeatures,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton(
+                    icon: Icon(
+                      Icons.search,
+                      color: tokens.heroOnSurface,
+                      size: 22,
+                    ),
+                    tooltip: 'Buscar',
+                    onPressed: () => context.push('/search'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              formatted,
-              style: AppTextStyles.amountDisplay.copyWith(
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '$count gasto${count != 1 ? 's' : ''} registrado${count != 1 ? 's' : ''}',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: theme.colorScheme.onPrimaryContainer.withValues(
-                  alpha: 0.7,
+              const SizedBox(height: 14),
+              Text(
+                'Total dedutível acumulado',
+                style: AppTextStyles.labelMedium.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: tokens.heroMuted,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                formatted,
+                style: AppTextStyles.amountDisplay.copyWith(
+                  color: tokens.heroOnSurface,
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Live receipt coverage bar (links to Tax Readiness Audit)
+              InkWell(
+                onTap: () => context.push('/summary/audit?year=$year'),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.heroCardSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: tokens.heroCardBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Comprovantes anexados',
+                            style: AppTextStyles.labelMedium.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: tokens.heroOnSurface.withValues(
+                                alpha: 0.88,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            totalCount > 0
+                                ? '$withReceiptCount de $totalCount · '
+                                      '$coveragePercent%'
+                                : 'Nenhum lançamento',
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: tokens.heroOnSurface,
+                              fontFeatures: AppTextStyles.tabularFeatures,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: tokens.heroMuted,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: coverage.clamp(0.0, 1.0),
+                          minHeight: 6,
+                          backgroundColor: tokens.heroProgressTrack,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            tokens.heroProgressFill,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _QuickCaptureBar extends StatelessWidget {
+  const _QuickCaptureBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        14,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 14,
+            child: FilledButton.icon(
+              onPressed: () => context.push('/camera'),
+              icon: const Icon(Icons.document_scanner_outlined, size: 19),
+              label: const Text('Fotografar recibo'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 10,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/expenses/new'),
+              icon: const Icon(Icons.add, size: 19),
+              label: const Text('Manual'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -174,8 +384,7 @@ class _MonthSectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final date = DateFormat('yyyy-MM').parse(monthKey);
     final monthName = DateFormat('MMMM yyyy', 'pt_BR').format(date);
-    final capitalizedMonth =
-        monthName[0].toUpperCase() + monthName.substring(1);
+    final upperMonth = monthName.toUpperCase();
     final subtotal = expenses.fold<int>(0, (s, e) => s + e.amountInCents);
     final formatted = NumberFormat.currency(
       locale: 'pt_BR',
@@ -185,23 +394,24 @@ class _MonthSectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
+        18,
         AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.xs,
+        AppSpacing.sm,
       ),
       child: Row(
         children: [
           Text(
-            capitalizedMonth,
-            style: AppTextStyles.titleMedium.copyWith(
-              color: theme.colorScheme.onSurface,
+            upperMonth,
+            style: AppTextStyles.sectionLabel.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const Spacer(),
           Text(
             formatted,
             style: AppTextStyles.labelMedium.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: AppTextStyles.tabularFeatures,
             ),
           ),
         ],
@@ -210,46 +420,71 @@ class _MonthSectionHeader extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+class _EmptyLedgerState extends StatelessWidget {
+  const _EmptyLedgerState();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 48,
-              backgroundColor: theme.colorScheme.primaryContainer,
-              child: Icon(
-                Icons.receipt_long_outlined,
-                size: 48,
-                color: theme.colorScheme.onPrimaryContainer,
+    final tokens = context.deduzaiColors;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
+      child: Center(
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.xl,
+          ),
+          decoration: BoxDecoration(
+            color: tokens.ledgerSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: tokens.ledgerBorder),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.receipt_long_outlined,
+                  size: 28,
+                  color: theme.colorScheme.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Nenhum gasto registrado',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Registre seus gastos dedutíveis e acompanhe suas economias no Imposto de Renda.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Nenhum gasto registrado',
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.tonal(
-              onPressed: () => context.push('/expenses/new'),
-              child: const Text('Registrar primeiro gasto'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Fotografe seu primeiro recibo ou lance manualmente para '
+                'começar seu extrato de deduções do IR.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.tonal(
+                onPressed: () => context.push('/expenses/new'),
+                child: const Text('Registrar primeiro gasto'),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'package:deduzai/core/domain/models/deduction_caps.dart';
 import 'package:deduzai/core/domain/models/relationship.dart';
 import 'package:deduzai/core/theme/app_colors.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
+import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/features/dependents/presentation/providers/dependent_providers.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependent_form_sheet.dart';
 import 'package:flutter/material.dart';
@@ -27,35 +28,26 @@ class DependentsSection extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(width: 4, color: AppColors.categoryDependentes),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(context, theme),
-                    const SizedBox(height: AppSpacing.sm),
-                    listAsync.when(
-                      loading: () => const Padding(
-                        padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        child: LinearProgressIndicator(),
-                      ),
-                      error: (e, _) => Text(
-                        'Erro ao carregar dependentes: $e',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                      data: (dependents) =>
-                          _buildContent(context, theme, dependents),
-                    ),
-                  ],
+            _buildHeader(context, theme),
+            const SizedBox(height: AppSpacing.sm),
+            listAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: LinearProgressIndicator(),
+              ),
+              error: (e, _) => Text(
+                'Erro ao carregar dependentes: $e',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
                 ),
               ),
+              data: (dependents) =>
+                  _buildContent(context, theme, dependents),
             ),
           ],
         ),
@@ -66,11 +58,20 @@ class DependentsSection extends ConsumerWidget {
   Widget _buildHeader(BuildContext context, ThemeData theme) {
     return Row(
       children: [
-        const Icon(
-          Icons.people_outline,
-          color: AppColors.categoryDependentes,
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.categoryDependentes.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(
+            Icons.people_outline,
+            color: AppColors.categoryDependentes,
+            size: 18,
+          ),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             'Dependentes',
@@ -138,8 +139,9 @@ class DependentsSection extends ConsumerWidget {
             Text(
               _currency.format(totalDeduction / 100),
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
                 color: theme.colorScheme.primary,
+                fontFeatures: AppTextStyles.tabularFeatures,
               ),
             ),
           ],

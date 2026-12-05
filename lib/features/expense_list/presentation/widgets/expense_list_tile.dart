@@ -4,6 +4,7 @@ import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
+import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependent_badge.dart';
 import 'package:deduzai/features/expense_list/presentation/providers/expense_list_provider.dart';
@@ -16,11 +17,36 @@ class ExpenseListTile extends ConsumerWidget {
   const ExpenseListTile({
     required this.expense,
     required this.onTap,
+    this.isGrouped = false,
     super.key,
   });
 
   final Expense expense;
   final VoidCallback onTap;
+
+  /// When true, renders as a flat hairline-separated ledger row inside a
+  /// grouped container. When false, wraps itself in a standalone bordered tile.
+  final bool isGrouped;
+
+  static const _ptMonths = [
+    'jan',
+    'fev',
+    'mar',
+    'abr',
+    'mai',
+    'jun',
+    'jul',
+    'ago',
+    'set',
+    'out',
+    'nov',
+    'dez',
+  ];
+
+  static String _formatShortDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    return '$day ${_ptMonths[date.month - 1]}';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,115 +57,105 @@ class ExpenseListTile extends ConsumerWidget {
       locale: 'pt_BR',
       symbol: r'R$',
     ).format(amount);
-    final date = DateFormat('dd/MM/yyyy').format(expense.date);
+    final shortDate = _formatShortDate(expense.date);
     final hasBeneficiario = expense.beneficiario?.isNotEmpty ?? false;
     final theme = Theme.of(context);
+    final tokens = context.deduzaiColors;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(
+    final row = InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            // Leading category indicator dot
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: categoryColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Middle: description + metadata + verification badge
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    expense.description.isNotEmpty
+                        ? expense.description
+                        : category.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontSize: 14,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  if (hasBeneficiario) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      expense.beneficiario!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${category.label} · $shortDate',
+                        style: AppTextStyles.labelMedium.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      _ReceiptBadge(expenseId: expense.id),
+                      if (expense.dependentId != null)
+                        DependentBadge(dependentId: expense.dependentId!),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            // Trailing: tabular currency amount
+            Text(
+              formatted,
+              style: AppTextStyles.amountRow.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (isGrouped) return row;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.xs,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              Container(width: 4, color: categoryColor),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      // Left: text info
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              expense.description.isNotEmpty
-                                  ? expense.description
-                                  : category.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.titleMedium,
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            // Category pill (+ optional dependent badge)
-                            Wrap(
-                              spacing: AppSpacing.xs,
-                              runSpacing: AppSpacing.xs,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: categoryColor.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    category.label,
-                                    style: AppTextStyles.labelMedium.copyWith(
-                                      color: categoryColor,
-                                    ),
-                                  ),
-                                ),
-                                if (expense.dependentId != null)
-                                  DependentBadge(
-                                    dependentId: expense.dependentId!,
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            if (hasBeneficiario) ...[
-                              Text(
-                                expense.beneficiario!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                            ],
-                            Text(
-                              date,
-                              style: AppTextStyles.labelMedium.copyWith(
-                                color: theme.colorScheme.outline,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      // Right: amount + receipt badge
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            formatted,
-                            style: AppTextStyles.titleLarge.copyWith(
-                              fontFeatures: [
-                                const FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          _ReceiptBadge(expenseId: expense.id),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.ledgerSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: tokens.ledgerBorder),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: row,
         ),
       ),
     );
@@ -155,7 +171,10 @@ class _ReceiptBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasReceipt =
         ref.watch(expenseHasReceiptProvider(expenseId)).value ?? false;
-    final theme = Theme.of(context);
+    final tokens = context.deduzaiColors;
+
+    final bgColor = hasReceipt ? tokens.badgeSuccessBg : tokens.badgeWarningBg;
+    final fgColor = hasReceipt ? tokens.badgeSuccessFg : tokens.badgeWarningFg;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -167,13 +186,16 @@ class _ReceiptBadge extends ConsumerWidget {
             showModalBottomSheet<void>(
               context: context,
               builder: (_) => SafeArea(
-                child: ListTile(
-                  leading: const Icon(Icons.add_a_photo_outlined),
-                  title: const Text('Adicionar comprovante agora'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    unawaited(context.push('/expenses/$expenseId/receipt'));
-                  },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: ListTile(
+                    leading: const Icon(Icons.add_a_photo_outlined),
+                    title: const Text('Adicionar comprovante agora'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      unawaited(context.push('/expenses/$expenseId/receipt'));
+                    },
+                  ),
                 ),
               ),
             ),
@@ -183,32 +205,16 @@ class _ReceiptBadge extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: hasReceipt
-              ? Colors.green.withValues(alpha: 0.12)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(5),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              hasReceipt ? Icons.check_circle : Icons.add_a_photo_outlined,
-              size: 14,
-              color: hasReceipt
-                  ? Colors.green
-                  : theme.colorScheme.outline,
-            ),
-            const SizedBox(width: 3),
-            Text(
-              hasReceipt ? 'Nota' : 'Sem nota',
-              style: AppTextStyles.labelMedium.copyWith(
-                fontSize: 11,
-                color: hasReceipt
-                    ? Colors.green
-                    : theme.colorScheme.outline,
-              ),
-            ),
-          ],
+        child: Text(
+          hasReceipt ? 'Recibo OK' : 'Sem recibo',
+          style: AppTextStyles.labelMedium.copyWith(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: fgColor,
+          ),
         ),
       ),
     );

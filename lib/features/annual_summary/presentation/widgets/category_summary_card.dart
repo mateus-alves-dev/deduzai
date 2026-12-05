@@ -1,6 +1,7 @@
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
+import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -29,38 +30,43 @@ class CategorySummaryCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(width: 4, color: categoryColor),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          iconForCategory(summary.category),
-                          color: categoryColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            summary.category.label,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ),
-                        Text(
-                          '${summary.count} '
-                          'gasto${summary.count != 1 ? 's' : ''}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.outline,
-                          ),
-                        ),
-                      ],
-                    ),
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: categoryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    iconForCategory(summary.category),
+                    color: categoryColor,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    summary.category.label,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '${summary.count} '
+                  'gasto${summary.count != 1 ? 's' : ''}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFeatures: AppTextStyles.tabularFeatures,
+                  ),
+                ),
+              ],
+            ),
                     const SizedBox(height: 12),
                     _AmountRow(
                       label: 'Total registrado',
@@ -182,20 +188,16 @@ class CategorySummaryCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (isPgbl) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Dedução PGBL (até 12% da renda bruta tributável) '
-                        'exige contribuição à previdência oficial (INSS/RPPS).',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
+            if (isPgbl) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Dedução PGBL (até 12% da renda bruta tributável) '
+                'exige contribuição à previdência oficial (INSS/RPPS).',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -221,8 +223,9 @@ class _AmountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontWeight: bold ? FontWeight.bold : null,
+      fontWeight: bold ? FontWeight.w700 : null,
       color: color,
+      fontFeatures: AppTextStyles.tabularFeatures,
     );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,

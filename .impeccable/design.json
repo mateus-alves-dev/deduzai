@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T13:50:00Z",
+  "title": "Design System: DeduzAí — Extrato Moderno",
+  "extensions": {
+    "colorMeta": {
+      "petrol-teal": {
+        "role": "primary",
+        "displayName": "Petrol Teal",
+        "canonical": "#0B6E75",
+        "tonalRamp": ["#042F2E", "#08545A", "#0B6E75", "#0E8A93", "#14B8A6", "#2DD4BF", "#99F6E4", "#E6F4F5"]
+      },
+      "slate-navy-hero": {
+        "role": "secondary",
+        "displayName": "Slate Navy Hero",
+        "canonical": "#0F1D2E",
+        "tonalRamp": ["#0B121B", "#0F1D2E", "#152436", "#1E324B", "#334155", "#526477", "#94A3B8", "#E2E8F0"]
+      },
+      "porcelain-ground": {
+        "role": "neutral",
+        "displayName": "Porcelain Ground",
+        "canonical": "#F6F8FA",
+        "tonalRamp": ["#0B121B", "#121C29", "#223042", "#526477", "#94A3B8", "#E2E8F0", "#F6F8FA", "#FFFFFF"]
+      },
+      "verification-green": {
+        "role": "tertiary",
+        "displayName": "Verification Green",
+        "canonical": "#15803D",
+        "tonalRamp": ["#052E16", "#0D2B1D", "#14532D", "#15803D", "#16A34A", "#4ADE80", "#BBF7D0", "#ECFDF5"]
+      },
+      "pending-amber": {
+        "role": "tertiary",
+        "displayName": "Pending Amber",
+        "canonical": "#B45309",
+        "tonalRamp": ["#2D210B", "#78350F", "#92400E", "#B45309", "#D97706", "#FBBF24", "#FDE68A", "#FEF3C7"]
+      }
+    },
+    "typographyMeta": {
+      "amount-display": {
+        "displayName": "Amount Display",
+        "purpose": "Primary annual deductible totals in fiscal hero headers with tabular figures."
+      },
+      "title-medium": {
+        "displayName": "Title Medium",
+        "purpose": "Expense vendor names, card headings, and app bar titles."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Descriptions, IR tips prose, and form fields."
+      },
+      "label-medium": {
+        "displayName": "Label Medium",
+        "purpose": "Uppercase month subheaders, tab labels, and receipt-verification badges."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "state-transition",
+        "value": "200ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Fast state feedback for tab selection, progress bars, and sheet reveals."
+      }
+    ],
+    "breakpoints": [
+      { "name": "phone-compact", "value": "390px" },
+      { "name": "tablet-expanded", "value": "600px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Capture Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary petrol-teal action for OCR receipt capture and primary form submissions.",
+      "html": "<button class=\"ds-btn-primary\">Fotografar recibo</button>",
+      "css": ".ds-btn-primary { background: #0B6E75; color: #FFFFFF; height: 48px; padding: 0 18px; border: none; border-radius: 12px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.18s ease; } .ds-btn-primary:hover { background: #08545A; } .ds-btn-primary:focus-visible { outline: 2px solid #2DD4BF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Action Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Crisp hairline-bordered secondary action for manual entry and non-destructive alternatives.",
+      "html": "<button class=\"ds-btn-secondary\">+ Manual</button>",
+      "css": ".ds-btn-secondary { background: #FFFFFF; color: #0F1D2E; height: 48px; padding: 0 16px; border: 1px solid #E2E8F0; border-radius: 12px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.18s ease; } .ds-btn-secondary:hover { background: #F0F4F8; } .ds-btn-secondary:focus-visible { outline: 2px solid #0B6E75; outline-offset: 2px; }"
+    },
+    {
+      "name": "Fiscal Hero Header",
+      "kind": "custom",
+      "refersTo": "fiscal-hero",
+      "description": "Deep slate-navy fiscal summary banner with tabular annual total and live receipt coverage bar.",
+      "html": "<div class=\"ds-fiscal-hero\"><div class=\"ds-hero-kicker\">Total dedutível acumulado</div><div class=\"ds-hero-amount\">R$ 14.820,50</div><div class=\"ds-hero-progress\"><div class=\"ds-hero-progress-row\"><span>Comprovantes anexados</span><strong>16 de 19 · 84%</strong></div><div class=\"ds-hero-track\"><div class=\"ds-hero-fill\"></div></div></div></div>",
+      "css": ".ds-fiscal-hero { background: #0F1D2E; color: #FFFFFF; padding: 18px; border-radius: 16px; font-family: Inter, sans-serif; } .ds-hero-kicker { font-size: 12px; color: #94A3B8; margin-bottom: 4px; } .ds-hero-amount { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 14px; } .ds-hero-progress { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 12px; } .ds-hero-progress-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; font-variant-numeric: tabular-nums; } .ds-hero-track { height: 6px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; } .ds-hero-fill { width: 84%; height: 100%; background: #2DD4BF; border-radius: 999px; }"
+    },
+    {
+      "name": "Verification Badge (Verified)",
+      "kind": "chip",
+      "refersTo": "badge-verified",
+      "description": "Inline status badge confirming an attached receipt on an expense ledger row.",
+      "html": "<span class=\"ds-badge-ok\">Recibo OK</span>",
+      "css": ".ds-badge-ok { display: inline-block; background: #ECFDF5; color: #15803D; padding: 2px 6px; border-radius: 5px; font-family: Inter, sans-serif; font-size: 11px; font-weight: 600; }"
+    },
+    {
+      "name": "Verification Badge (Pending)",
+      "kind": "chip",
+      "refersTo": "badge-pending",
+      "description": "Inline warning badge highlighting an expense that still needs a receipt attached.",
+      "html": "<span class=\"ds-badge-warn\">Sem recibo</span>",
+      "css": ".ds-badge-warn { display: inline-block; background: #FEF3C7; color: #B45309; padding: 2px 6px; border-radius: 5px; font-family: Inter, sans-serif; font-size: 11px; font-weight: 600; }"
+    },
+    {
+      "name": "Grouped Ledger Container",
+      "kind": "card",
+      "refersTo": "ledger-container",
+      "description": "Flat hairline-bordered container grouping monthly deductible expense rows.",
+      "html": "<div class=\"ds-ledger\"><div class=\"ds-ledger-row\"><span class=\"ds-dot\"></span><div class=\"ds-ledger-info\"><div class=\"ds-ledger-title\">Clínica São Lucas</div><div class=\"ds-ledger-meta\">Saúde · 04 dez</div></div><div class=\"ds-ledger-val\">R$ 480,00</div></div></div>",
+      "css": ".ds-ledger { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; font-family: Inter, sans-serif; overflow: hidden; } .ds-ledger-row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; } .ds-dot { width: 10px; height: 10px; border-radius: 50%; background: #DC2626; } .ds-ledger-info { flex: 1; } .ds-ledger-title { font-size: 14px; font-weight: 600; color: #0F1D2E; } .ds-ledger-meta { font-size: 12px; color: #526477; } .ds-ledger-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0F1D2E; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Extrato Moderno",
+    "overview": "DeduzAí translates the calm precision of a modern Brazilian digital bank statement into an everyday workspace built specifically for Imposto de Renda Pessoa Física (IRPF) deductions. Rather than mimicking generic green personal-finance trackers or heavy accounting spreadsheets, every screen balances high-contrast tabular financial legibility with instant receipt-readiness visibility. The system pairs cool porcelain grounds and hairline-bordered white ledger containers with a deep slate-navy fiscal header that anchors totals and audit readiness.",
+    "keyCharacteristics": [
+      "Deep slate-navy fiscal headers anchoring annual totals and live receipt-coverage bars",
+      "Grouped single-container monthly ledgers separated by crisp 1px hairline dividers",
+      "Strict tabular numerals (tnum) across every BRL amount, subtotal, cap, and percentage",
+      "Adaptive iOS and Android bottom navigation without notched Material 2 FAB overlays",
+      "First-class Dark Mode tuned for obsidian-slate readability rather than color inversion"
+    ],
+    "rules": [
+      {
+        "name": "The One-Accent Action Rule",
+        "body": "Reserve Petrol Teal for interactive controls, active navigation, and focused fields; never paint decorative backgrounds or passive status badges with the primary tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Status Rule",
+        "body": "Receipt verification (Recibo OK / Sem recibo) and readiness scores always read from DeduzaiThemeExtension semantic badge pairs so light and dark contrast stays >=4.5:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every R$ currency value, fiscal year, count, and percentage must apply AppTextStyles.tabularFeatures so columns and totals align vertically without jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Over Shadow Rule",
+        "body": "Never add drop shadows to resting cards or list tiles; separate surfaces with 1px hairline borders and tonal ground contrast.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do read semantic surface, border, hero, and badge colors from context.deduzaiColors (DeduzaiThemeExtension) so Light and Dark modes stay balanced.",
+      "Do apply AppTextStyles.tabularFeatures to every currency value, year, count, and percentage.",
+      "Do group related list rows inside one hairline-bordered container separated by 1px ledgerDivider rules instead of stacking individual cards.",
+      "Do keep primary capture actions (Fotografar recibo and Manual) directly accessible in the work area without obstructing the bottom navigation bar."
+    ],
+    "donts": [
+      "Don't place a 4px colored accent bar down the left side of a rounded card or tile — use a leading 10px category dot or 34x34px tinted icon badge instead.",
+      "Don't reintroduce a notched BottomAppBar or floating center FAB that conflicts with iOS tab bar conventions.",
+      "Don't hardcode raw light-only hex colors (Colors.green, Colors.black26) in feature widgets; use semantic theme tokens.",
+      "Don't use DateFormat(..., 'pt_BR') inside isolated reusable tiles without safe fallback, so widget rendering stays resilient across environments."
+    ]
+  }
+}

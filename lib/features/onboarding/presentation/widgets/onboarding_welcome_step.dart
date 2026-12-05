@@ -1,5 +1,6 @@
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
+import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:flutter/material.dart';
 
 /// Step 1 of initial onboarding: introduces DeduzAí's tax-deduction value
@@ -11,7 +12,7 @@ class OnboardingWelcomeStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = context.deduzaiColors;
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -23,35 +24,48 @@ class OnboardingWelcomeStep extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: AppSpacing.md),
-                  Center(
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.savings_outlined,
-                        size: 40,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    'Organize suas deduções do Imposto de Renda o ano todo',
-                    style: AppTextStyles.headlineMedium.copyWith(
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Com o DeduzAí você registra gastos dedutíveis no dia a '
-                    'dia e chega na declaração com tudo pronto.',
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: tokens.heroSurface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: tokens.heroCardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: tokens.heroCardSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: tokens.heroCardBorder),
+                          ),
+                          child: Icon(
+                            Icons.receipt_long_outlined,
+                            size: 24,
+                            color: tokens.heroProgressFill,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Organize suas deduções do Imposto de Renda o ano todo',
+                          style: AppTextStyles.headlineMedium.copyWith(
+                            color: tokens.heroOnSurface,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Com o DeduzAí você registra gastos dedutíveis no dia a '
+                          'dia e chega na declaração com tudo pronto.',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: tokens.heroMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),

@@ -1,5 +1,4 @@
 import 'package:deduzai/app/widgets/custom_bottom_bar.dart';
-import 'package:deduzai/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -31,19 +30,8 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       body: child,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/expenses/new'),
-        backgroundColor: AppColors.secondary,
-        foregroundColor: colorScheme.onInverseSurface,
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, size: 28),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: CustomBottomBar(
         selectedIndex: _currentIndex(context),
         onDestinationSelected: (index) =>

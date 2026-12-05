@@ -1,5 +1,6 @@
 import 'package:deduzai/core/theme/app_colors.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
+import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/features/tax_readiness/domain/models/tax_readiness_report.dart';
 import 'package:deduzai/features/tax_readiness/presentation/providers/tax_readiness_providers.dart';
 import 'package:flutter/material.dart';
@@ -57,7 +58,6 @@ class TaxReadinessCard extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      elevation: 1,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push('/summary/audit?year=$fiscalYear'),
@@ -83,6 +83,7 @@ class TaxReadinessCard extends ConsumerWidget {
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: status.color,
                       fontWeight: FontWeight.bold,
+                      fontFeatures: AppTextStyles.tabularFeatures,
                     ),
                   ),
                 ],

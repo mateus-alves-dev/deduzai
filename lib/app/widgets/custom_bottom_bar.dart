@@ -1,5 +1,11 @@
+import 'package:deduzai/core/theme/app_text_styles.dart';
+import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:flutter/material.dart';
 
+/// Adaptive 4-destination bottom navigation bar for DeduzAí.
+///
+/// Renders clean hairline-bordered iOS tab items on Apple platforms and a
+/// Material 3 [NavigationBar] on Android/other platforms.
 class CustomBottomBar extends StatelessWidget {
   const CustomBottomBar({
     required this.selectedIndex,
@@ -18,11 +24,11 @@ class CustomBottomBar extends StatelessWidget {
     ),
     _NavItem(
       icon: Icons.bar_chart_outlined,
-      selectedIcon: Icons.bar_chart,
+      selectedIcon: Icons.bar_chart_rounded,
       label: 'Resumo',
     ),
     _NavItem(
-      icon: Icons.lightbulb_outlined,
+      icon: Icons.lightbulb_outline,
       selectedIcon: Icons.lightbulb,
       label: 'Dicas',
     ),
@@ -37,44 +43,69 @@ class CustomBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final tokens = context.deduzaiColors;
+    final isApple = theme.platform == TargetPlatform.iOS ||
+        theme.platform == TargetPlatform.macOS;
 
-    return BottomAppBar(
-      shape: const CircularNotchedRectangle(),
-      notchMargin: 8,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      height: 68,
-      child: Row(
-        children: [
-          // Left side: first 2 items
-          ..._buildItems(context, colorScheme, 0, 2),
-          // Center gap for FAB
-          const Spacer(),
-          // Right side: last 2 items
-          ..._buildItems(context, colorScheme, 2, 4),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildItems(
-    BuildContext context,
-    ColorScheme colorScheme,
-    int start,
-    int end,
-  ) {
-    return [
-      for (int i = start; i < end; i++)
-        Expanded(
-          child: _NavBarItem(
-            icon: _items[i].icon,
-            selectedIcon: _items[i].selectedIcon,
-            label: _items[i].label,
-            isSelected: selectedIndex == i,
-            colorScheme: colorScheme,
-            onTap: () => onDestinationSelected(i),
+    if (isApple) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.ledgerSurface,
+          border: Border(
+            top: BorderSide(color: tokens.ledgerBorder),
           ),
         ),
-    ];
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 58,
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: _AppleTabItem(
+                      item: _items[i],
+                      isSelected: selectedIndex == i,
+                      activeColor: colorScheme.primary,
+                      inactiveColor: colorScheme.onSurfaceVariant,
+                      onTap: () => onDestinationSelected(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: tokens.ledgerBorder),
+        ),
+      ),
+      child: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: onDestinationSelected,
+        backgroundColor: tokens.ledgerSurface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: colorScheme.primaryContainer,
+        elevation: 0,
+        height: 68,
+        destinations: _items
+            .map(
+              (item) => NavigationDestination(
+                icon: Icon(item.icon, color: colorScheme.onSurfaceVariant),
+                selectedIcon: Icon(
+                  item.selectedIcon,
+                  color: colorScheme.primary,
+                ),
+                label: item.label,
+              ),
+            )
+            .toList(),
+      ),
+    );
   }
 }
 
@@ -90,64 +121,54 @@ class _NavItem {
   final String label;
 }
 
-class _NavBarItem extends StatelessWidget {
-  const _NavBarItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
+class _AppleTabItem extends StatelessWidget {
+  const _AppleTabItem({
+    required this.item,
     required this.isSelected,
-    required this.colorScheme,
+    required this.activeColor,
+    required this.inactiveColor,
     required this.onTap,
   });
 
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
+  final _NavItem item;
   final bool isSelected;
-  final ColorScheme colorScheme;
+  final Color activeColor;
+  final Color inactiveColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = colorScheme.primary;
-    final inactiveColor = colorScheme.onSurfaceVariant;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: isSelected
-                    ? colorScheme.secondaryContainer
-                    : Colors.transparent,
-              ),
-              child: Icon(
-                isSelected ? selectedIcon : icon,
-                color: isSelected ? activeColor : inactiveColor,
+    final color = isSelected ? activeColor : inactiveColor;
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      label: item.label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 28,
+        child: SizedBox(
+          height: 56,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isSelected ? item.selectedIcon : item.icon,
+                color: color,
                 size: 24,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected ? activeColor : inactiveColor,
+              const SizedBox(height: 3),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelMedium.copyWith(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

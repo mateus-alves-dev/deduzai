@@ -9,7 +9,7 @@ final expenseListProvider = StreamProvider<List<Expense>>(
 
 /// Single stream that tracks ALL expense IDs with receipts.
 /// One DB stream replaces N per-tile streams, reducing I/O and rebuilds.
-final _receiptExpenseIdsProvider = StreamProvider<Set<String>>(
+final receiptExpenseIdsProvider = StreamProvider<Set<String>>(
   (ref) => ref.watch(receiptDaoProvider).watchAllExpenseIdsWithReceipts(),
 );
 
@@ -18,7 +18,7 @@ final _receiptExpenseIdsProvider = StreamProvider<Set<String>>(
 final ProviderFamily<AsyncValue<bool>, String> expenseHasReceiptProvider =
     Provider.family<AsyncValue<bool>, String>(
       (ref, expenseId) => ref
-          .watch(_receiptExpenseIdsProvider)
+          .watch(receiptExpenseIdsProvider)
           .whenData(
             (ids) => ids.contains(expenseId),
           ),
