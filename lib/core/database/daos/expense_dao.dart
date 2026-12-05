@@ -7,10 +7,18 @@ part 'expense_dao.g.dart';
 
 @DriftAccessor(tables: [Expenses])
 class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
-  ExpenseDao(super.db);
+  ExpenseDao(super.attachedDatabase);
 
   Future<List<Expense>> getAll() =>
       (select(expenses)..where((e) => e.deletedAt.isNull())).get();
+
+  /// Checks for any recorded expense, including soft-deleted entries.
+  Future<bool> hasExpenseHistory() async {
+    final query = selectOnly(expenses)
+      ..addColumns([expenses.id])
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
+  }
 
   Stream<List<Expense>> watchAll() =>
       (select(expenses)..where((e) => e.deletedAt.isNull())).watch();

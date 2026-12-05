@@ -53,6 +53,14 @@ class NotificationService {
         }
       },
     );
+
+    if (onNotificationTap != null) {
+      final launch = await plugin.getNotificationAppLaunchDetails();
+      final payload = launch?.notificationResponse?.payload;
+      if (launch?.didNotificationLaunchApp == true && payload != null) {
+        onNotificationTap(payload);
+      }
+    }
   }
 
   Future<bool> checkPermission() async {

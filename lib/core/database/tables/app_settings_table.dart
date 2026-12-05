@@ -16,6 +16,9 @@ abstract final class AppSettingsKeys {
   static const reminderTimeOfDay = 'reminder_time_of_day';
   static const themeMode = 'theme_mode';
   static const lastBackupAt = 'last_backup_at';
+  static const biometricLockEnabled = 'biometric_lock_enabled';
+  static const biometricGracePeriod = 'biometric_grace_period';
+  static const onboardingCompleted = 'onboarding_completed';
 
   /// Key for gross annual income in centavos, per fiscal year.
   static String grossAnnualIncome(int year) => 'gross_annual_income_$year';
@@ -45,5 +48,21 @@ extension ReminderTimeOfDayX on ReminderTimeOfDay {
         ReminderTimeOfDay.morning => 'Manhã 8h',
         ReminderTimeOfDay.afternoon => 'Tarde 13h',
         ReminderTimeOfDay.evening => 'Noite 20h',
+      };
+}
+
+enum BiometricGracePeriod { immediate, oneMinute, fiveMinutes }
+
+extension BiometricGracePeriodX on BiometricGracePeriod {
+  Duration get duration => switch (this) {
+        BiometricGracePeriod.immediate => Duration.zero,
+        BiometricGracePeriod.oneMinute => const Duration(minutes: 1),
+        BiometricGracePeriod.fiveMinutes => const Duration(minutes: 5),
+      };
+
+  String get label => switch (this) {
+        BiometricGracePeriod.immediate => 'Imediato',
+        BiometricGracePeriod.oneMinute => '1 min',
+        BiometricGracePeriod.fiveMinutes => '5 min',
       };
 }

@@ -3,6 +3,8 @@ import 'package:deduzai/core/database/tables/app_settings_table.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/auth/data/biometric_auth_service.dart';
+import 'package:deduzai/features/auth/presentation/providers/app_lock_controller.dart';
 import 'package:deduzai/features/notifications/data/notification_service.dart';
 import 'package:deduzai/features/notifications/domain/notification_scheduler.dart';
 import 'package:deduzai/features/notifications/presentation/providers/notification_providers.dart';
@@ -21,6 +23,7 @@ class SettingsScreen extends ConsumerWidget {
     final frequencyAsync = ref.watch(reminderFrequencyProvider);
     final timeOfDayAsync = ref.watch(reminderTimeOfDayProvider);
     final themeModeAsync = ref.watch(themeModeProvider);
+    final lockState = ref.watch(appLockControllerProvider);
 
     final frequency = frequencyAsync.value ?? ReminderFrequency.monthly;
     final timeOfDay = timeOfDayAsync.value ?? ReminderTimeOfDay.morning;
@@ -255,6 +258,95 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const _SectionHeader('Segurança'),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outline),
+                  title: const Text('Bloqueio do aplicativo'),
+                  subtitle: const Text(
+                    'Usar biometria ou senha do dispositivo',
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  value: lockState.enabled,
+                  onChanged: (value) async {
+                    final controller = ref.read(
+                      appLockControllerProvider.notifier,
+                    );
+                    if (value) {
+                      final result = await controller.enableLock();
+                      if (result == BiometricAuthResult.notAvailable &&
+                          context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Configure biometria ou senha nas configurações '
+                              'do dispositivo para ativar o bloqueio.',
+                            ),
+                          ),
+                        );
+                      }
+                    } else {
+                      await controller.disableLock();
+                    }
+                  },
+                ),
+                if (lockState.enabled) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tempo para bloquear',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<BiometricGracePeriod>(
+                            segments: BiometricGracePeriod.values
+                                .map(
+                                  (period) => ButtonSegment(
+                                    value: period,
+                                    label: Text(period.label),
+                                  ),
+                                )
+                                .toList(),
+                            selected: {lockState.gracePeriod},
+                            showSelectedIcon: false,
+                            style: ButtonStyle(
+                              textStyle: WidgetStateProperty.all(
+                                AppTextStyles.labelMedium,
+                              ),
+                            ),
+                            onSelectionChanged: (selected) async {
+                              await ref
+                                  .read(appLockControllerProvider.notifier)
+                                  .setGracePeriod(selected.first);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
