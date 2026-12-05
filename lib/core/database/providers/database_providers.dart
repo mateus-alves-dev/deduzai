@@ -11,7 +11,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'database_providers.g.dart';
 
 @Riverpod(keepAlive: true)
-AppDatabase database(Ref ref) => AppDatabase();
+AppDatabase database(Ref ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+}
 
 @Riverpod(keepAlive: true)
 ExpenseDao expenseDao(Ref ref) => ref.watch(databaseProvider).expenseDao;

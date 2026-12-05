@@ -48,7 +48,7 @@ final class DatabaseProvider
   }
 }
 
-String _$databaseHash() => r'd6e05638b723b0524e474cecb5226cbaac2e507a';
+String _$databaseHash() => r'0fe56aaf5bde72ce9021e425b918c495557124c1';
 
 @ProviderFor(expenseDao)
 final expenseDaoProvider = ExpenseDaoProvider._();
