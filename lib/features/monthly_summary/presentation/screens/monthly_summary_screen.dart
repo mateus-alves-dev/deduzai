@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:deduzai/core/domain/models/category.dart';
+import 'package:deduzai/core/theme/app_spacing.dart';
+import 'package:deduzai/features/annual_summary/data/export_service.dart';
+import 'package:deduzai/features/annual_summary/presentation/providers/export_controller.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_button.dart';
+import 'package:deduzai/features/annual_summary/presentation/widgets/export_format_sheet.dart';
 import 'package:deduzai/features/monthly_summary/domain/monthly_summary_service.dart';
 import 'package:deduzai/features/monthly_summary/presentation/providers/monthly_summary_providers.dart';
 import 'package:deduzai/features/monthly_summary/presentation/widgets/month_navigator.dart';
@@ -48,9 +53,15 @@ class _SummaryContent extends ConsumerWidget {
   final MonthPeriod period;
   final NumberFormat currency;
 
+  static final _monthFormat = DateFormat('MMMM', 'pt_BR');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final activeExport = ref.watch(exportControllerProvider);
+    final month = _monthFormat.format(DateTime(period.year, period.month));
+    final exportLabel =
+        'Exportar ${month[0].toUpperCase()}${month.substring(1)}';
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -101,6 +112,35 @@ class _SummaryContent extends ConsumerWidget {
           ),
         ),
 
+        if (!summary.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Builder(
+                builder: (buttonContext) => OutlinedButton.icon(
+                  icon: activeExport == ExportScope.monthly
+                      ? const ExportProgressIcon()
+                      : const Icon(Icons.ios_share),
+                  label: Text(exportLabel),
+                  onPressed: activeExport != null
+                      ? null
+                      : () => _exportMonth(
+                          context,
+                          ref,
+                          exportShareOrigin(buttonContext),
+                          exportLabel,
+                        ),
+                ),
+              ),
+            ),
+          ),
+
         // ── Pie chart ────────────────────────────────────────────────────────
         if (summary.categories.isNotEmpty)
           Padding(
@@ -139,6 +179,34 @@ class _SummaryContent extends ConsumerWidget {
             ),
       ],
     );
+  }
+
+  Future<void> _exportMonth(
+    BuildContext context,
+    WidgetRef ref,
+    Rect origin,
+    String title,
+  ) async {
+    final format = await showExportFormatSheet(context, title: title);
+    if (!context.mounted || format == null) return;
+    await ref
+        .read(exportControllerProvider.notifier)
+        .run(
+          context: context,
+          scope: ExportScope.monthly,
+          format: format,
+          shareOrigin: origin,
+          generate: () async {
+            final service = ref.read(exportServiceProvider);
+            final expenses = await ref.read(
+              monthlyExpensesProvider(period).future,
+            );
+            final file = format == ExportFormat.csv
+                ? await service.generateMonthlyCsv(summary, expenses)
+                : await service.generateMonthlyPdf(summary, expenses);
+            return (file: file, warning: null);
+          },
+        );
   }
 
   void _openSearch(

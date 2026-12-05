@@ -19,6 +19,26 @@ class ReceiptDao extends DatabaseAccessor<AppDatabase>
   Future<Receipt?> findById(String id) =>
       (select(receipts)..where((r) => r.id.equals(id))).getSingleOrNull();
 
+  /// Returns receipts grouped by expense, oldest first within each group.
+  Future<Map<String, List<Receipt>>> getReceiptsByExpenseIds(
+    List<String> expenseIds,
+  ) async {
+    if (expenseIds.isEmpty) return {};
+
+    final rows = await (select(receipts)
+          ..where((r) => r.expenseId.isIn(expenseIds))
+          ..orderBy([
+            (r) => OrderingTerm.asc(r.createdAt),
+            (r) => OrderingTerm.asc(r.id),
+          ]))
+        .get();
+    final grouped = <String, List<Receipt>>{};
+    for (final receipt in rows) {
+      grouped.putIfAbsent(receipt.expenseId, () => []).add(receipt);
+    }
+    return grouped;
+  }
+
   /// Returns the set of expense IDs that have at least one receipt.
   Future<Set<String>> getExpenseIdsWithReceipts(List<String> ids) async {
     if (ids.isEmpty) return {};

@@ -1,3 +1,4 @@
+import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/features/monthly_summary/domain/monthly_summary_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,13 +22,26 @@ class SelectedMonthNotifier extends Notifier<MonthPeriod> {
   void select(MonthPeriod period) => state = period;
 }
 
+final FutureProviderFamily<List<Expense>, MonthPeriod> monthlyExpensesProvider =
+    FutureProvider.autoDispose.family<List<Expense>, MonthPeriod>(
+      (ref, period) => ref
+          .watch(expenseDaoProvider)
+          .getByMonth(
+            period.year,
+            period.month,
+          ),
+    );
+
 final FutureProviderFamily<MonthlySummary, MonthPeriod> monthlySummaryProvider =
     FutureProvider.autoDispose.family<MonthlySummary, MonthPeriod>(
       (ref, period) async {
         final dao = ref.watch(expenseDaoProvider);
         final dependentsDao = ref.watch(dependentsDaoProvider);
+        final service = ref.watch(monthlySummaryServiceProvider);
 
-        final monthExpenses = await dao.getByMonth(period.year, period.month);
+        final monthExpenses = await ref.watch(
+          monthlyExpensesProvider(period).future,
+        );
 
         final (int prevYear, int prevMonth) = period.month == 1
             ? (period.year - 1, 12)
@@ -42,15 +56,13 @@ final FutureProviderFamily<MonthlySummary, MonthPeriod> monthlySummaryProvider =
         final allDependents = await dependentsDao.getAllIncludingDeleted();
         final dependentsById = {for (final d in allDependents) d.id: d};
 
-        return ref
-            .read(monthlySummaryServiceProvider)
-            .computeMonthly(
-              monthExpenses: monthExpenses,
-              prevMonthExpenses: prevExpenses,
-              yearToDateExpenses: ytdExpenses,
-              year: period.year,
-              month: period.month,
-              dependentsById: dependentsById,
-            );
+        return service.computeMonthly(
+          monthExpenses: monthExpenses,
+          prevMonthExpenses: prevExpenses,
+          yearToDateExpenses: ytdExpenses,
+          year: period.year,
+          month: period.month,
+          dependentsById: dependentsById,
+        );
       },
     );
