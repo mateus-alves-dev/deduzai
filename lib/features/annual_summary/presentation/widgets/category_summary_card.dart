@@ -1,4 +1,5 @@
 import 'package:deduzai/core/domain/models/annual_summary.dart';
+import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ class CategorySummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final hasCap = summary.capInCents != null;
     final capExceeded = summary.surplusInCents != null;
+    final isPgbl = summary.category == DeductionCategory.previdenciaPrivada;
     final categoryColor = colorForCategory(summary.category);
 
     return Card(
@@ -73,8 +75,10 @@ class CategorySummaryCard extends StatelessWidget {
                     if (hasCap) ...[
                       const SizedBox(height: AppSpacing.sm),
                       LinearProgressIndicator(
-                        value: (summary.totalInCents / summary.capInCents!)
-                            .clamp(0.0, 1.0),
+                        value: summary.capInCents! > 0
+                            ? (summary.totalInCents / summary.capInCents!)
+                                  .clamp(0.0, 1.0)
+                            : 1.0,
                         backgroundColor:
                             theme.colorScheme.surfaceContainerHighest,
                         color: capExceeded
@@ -115,12 +119,53 @@ class CategorySummaryCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          'Teto atingido — excedente '
-                          'de ${_currency.format(summary.surplusInCents! / 100)}'
+                          'Teto atingido — excedente de '
+                          '${_currency.format(summary.surplusInCents! / 100)}'
                           ' não dedutível',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
                           ),
+                        ),
+                      ),
+                    ],
+                    if (isPgbl && !hasCap) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Informe sua renda bruta anual no simulador '
+                                'para calcular o teto de 12% do PGBL.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (isPgbl) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Dedução PGBL (até 12% da renda bruta tributável) '
+                        'exige contribuição à previdência oficial (INSS/RPPS).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -133,7 +178,6 @@ class CategorySummaryCard extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _AmountRow extends StatelessWidget {
@@ -154,9 +198,9 @@ class _AmountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: bold ? FontWeight.bold : null,
-          color: color,
-        );
+      fontWeight: bold ? FontWeight.bold : null,
+      color: color,
+    );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

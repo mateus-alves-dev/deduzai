@@ -15,14 +15,29 @@ T _$identity<T>(T value) => value;
 mixin _$RefundSimulation {
 
 /// Gross annual income declared by the user (centavos).
- int get grossIncomeInCents;/// Total deductible amount from registered expenses (centavos).
- int get totalDeductibleInCents;/// Taxable base = gross income - total deductible (centavos).
+ int get grossIncomeInCents;/// Total deductible amount applied in Modelo Completo (centavos).
+ int get totalDeductibleInCents;/// Modelo Completo taxable base = max(0, gross - deductible) (centavos).
  int get taxableBaseInCents;/// Income tax calculated on gross income without any deductions (centavos).
- int get taxWithoutDeductionsInCents;/// Income tax calculated on taxable base (with deductions applied) (centavos).
- int get taxWithDeductionsInCents;/// Estimated refund = tax without deductions - tax with deductions (centavos).
-/// Positive means the user gets money back. Negative means extra tax to pay.
- int get estimatedRefundInCents;/// Effective tax rate after deductions, as a percentage (e.g. 15.3).
- double get effectiveRatePercent;
+ int get taxWithoutDeductionsInCents;/// Income tax owed under Modelo Completo (centavos).
+ int get taxWithDeductionsInCents;/// Estimated savings under Modelo Completo = taxWithout - taxWith
+/// (centavos).
+ int get estimatedRefundInCents;/// Effective tax rate under Modelo Completo as a percentage (e.g. 11.15).
+ double get effectiveRatePercent;/// Discount applied under Desconto Simplificado (centavos).
+ int get simplifiedDiscountInCents;/// Configured Receita Federal annual ceiling for Desconto Simplificado
+/// (centavos).
+ int get simplifiedDiscountCapInCents;/// Desconto Simplificado taxable base = max(0, gross - simplifiedDiscount)
+/// (centavos).
+ int get simplifiedTaxableBaseInCents;/// Income tax owed under Desconto Simplificado (centavos).
+ int get simplifiedTaxInCents;/// Estimated savings under Desconto Simplificado =
+/// taxWithout - simplifiedTax (centavos).
+ int get simplifiedEstimatedRefundInCents;/// Effective tax rate under Desconto Simplificado as a percentage.
+ double get simplifiedEffectiveRatePercent;/// Recommended filing regime minimizing tax owed.
+ TaxRegime get recommendedRegime;/// Non-negative tax savings difference between the two regimes (centavos).
+ int get savingsDeltaInCents;/// Fiscal year originally requested for simulation.
+ int get requestedFiscalYear;/// Effective fiscal year whose tax table was applied.
+ int get effectiveFiscalYear;/// Whether parameters came from a nearest-year fallback.
+ bool get isFallbackTaxTable;/// Whether the effective fiscal-year tax table is marked provisional.
+ bool get isProvisionalTaxTable;
 /// Create a copy of RefundSimulation
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,16 +48,16 @@ $RefundSimulationCopyWith<RefundSimulation> get copyWith => _$RefundSimulationCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RefundSimulation&&(identical(other.grossIncomeInCents, grossIncomeInCents) || other.grossIncomeInCents == grossIncomeInCents)&&(identical(other.totalDeductibleInCents, totalDeductibleInCents) || other.totalDeductibleInCents == totalDeductibleInCents)&&(identical(other.taxableBaseInCents, taxableBaseInCents) || other.taxableBaseInCents == taxableBaseInCents)&&(identical(other.taxWithoutDeductionsInCents, taxWithoutDeductionsInCents) || other.taxWithoutDeductionsInCents == taxWithoutDeductionsInCents)&&(identical(other.taxWithDeductionsInCents, taxWithDeductionsInCents) || other.taxWithDeductionsInCents == taxWithDeductionsInCents)&&(identical(other.estimatedRefundInCents, estimatedRefundInCents) || other.estimatedRefundInCents == estimatedRefundInCents)&&(identical(other.effectiveRatePercent, effectiveRatePercent) || other.effectiveRatePercent == effectiveRatePercent));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RefundSimulation&&(identical(other.grossIncomeInCents, grossIncomeInCents) || other.grossIncomeInCents == grossIncomeInCents)&&(identical(other.totalDeductibleInCents, totalDeductibleInCents) || other.totalDeductibleInCents == totalDeductibleInCents)&&(identical(other.taxableBaseInCents, taxableBaseInCents) || other.taxableBaseInCents == taxableBaseInCents)&&(identical(other.taxWithoutDeductionsInCents, taxWithoutDeductionsInCents) || other.taxWithoutDeductionsInCents == taxWithoutDeductionsInCents)&&(identical(other.taxWithDeductionsInCents, taxWithDeductionsInCents) || other.taxWithDeductionsInCents == taxWithDeductionsInCents)&&(identical(other.estimatedRefundInCents, estimatedRefundInCents) || other.estimatedRefundInCents == estimatedRefundInCents)&&(identical(other.effectiveRatePercent, effectiveRatePercent) || other.effectiveRatePercent == effectiveRatePercent)&&(identical(other.simplifiedDiscountInCents, simplifiedDiscountInCents) || other.simplifiedDiscountInCents == simplifiedDiscountInCents)&&(identical(other.simplifiedDiscountCapInCents, simplifiedDiscountCapInCents) || other.simplifiedDiscountCapInCents == simplifiedDiscountCapInCents)&&(identical(other.simplifiedTaxableBaseInCents, simplifiedTaxableBaseInCents) || other.simplifiedTaxableBaseInCents == simplifiedTaxableBaseInCents)&&(identical(other.simplifiedTaxInCents, simplifiedTaxInCents) || other.simplifiedTaxInCents == simplifiedTaxInCents)&&(identical(other.simplifiedEstimatedRefundInCents, simplifiedEstimatedRefundInCents) || other.simplifiedEstimatedRefundInCents == simplifiedEstimatedRefundInCents)&&(identical(other.simplifiedEffectiveRatePercent, simplifiedEffectiveRatePercent) || other.simplifiedEffectiveRatePercent == simplifiedEffectiveRatePercent)&&(identical(other.recommendedRegime, recommendedRegime) || other.recommendedRegime == recommendedRegime)&&(identical(other.savingsDeltaInCents, savingsDeltaInCents) || other.savingsDeltaInCents == savingsDeltaInCents)&&(identical(other.requestedFiscalYear, requestedFiscalYear) || other.requestedFiscalYear == requestedFiscalYear)&&(identical(other.effectiveFiscalYear, effectiveFiscalYear) || other.effectiveFiscalYear == effectiveFiscalYear)&&(identical(other.isFallbackTaxTable, isFallbackTaxTable) || other.isFallbackTaxTable == isFallbackTaxTable)&&(identical(other.isProvisionalTaxTable, isProvisionalTaxTable) || other.isProvisionalTaxTable == isProvisionalTaxTable));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,grossIncomeInCents,totalDeductibleInCents,taxableBaseInCents,taxWithoutDeductionsInCents,taxWithDeductionsInCents,estimatedRefundInCents,effectiveRatePercent);
+int get hashCode => Object.hashAll([runtimeType,grossIncomeInCents,totalDeductibleInCents,taxableBaseInCents,taxWithoutDeductionsInCents,taxWithDeductionsInCents,estimatedRefundInCents,effectiveRatePercent,simplifiedDiscountInCents,simplifiedDiscountCapInCents,simplifiedTaxableBaseInCents,simplifiedTaxInCents,simplifiedEstimatedRefundInCents,simplifiedEffectiveRatePercent,recommendedRegime,savingsDeltaInCents,requestedFiscalYear,effectiveFiscalYear,isFallbackTaxTable,isProvisionalTaxTable]);
 
 @override
 String toString() {
-  return 'RefundSimulation(grossIncomeInCents: $grossIncomeInCents, totalDeductibleInCents: $totalDeductibleInCents, taxableBaseInCents: $taxableBaseInCents, taxWithoutDeductionsInCents: $taxWithoutDeductionsInCents, taxWithDeductionsInCents: $taxWithDeductionsInCents, estimatedRefundInCents: $estimatedRefundInCents, effectiveRatePercent: $effectiveRatePercent)';
+  return 'RefundSimulation(grossIncomeInCents: $grossIncomeInCents, totalDeductibleInCents: $totalDeductibleInCents, taxableBaseInCents: $taxableBaseInCents, taxWithoutDeductionsInCents: $taxWithoutDeductionsInCents, taxWithDeductionsInCents: $taxWithDeductionsInCents, estimatedRefundInCents: $estimatedRefundInCents, effectiveRatePercent: $effectiveRatePercent, simplifiedDiscountInCents: $simplifiedDiscountInCents, simplifiedDiscountCapInCents: $simplifiedDiscountCapInCents, simplifiedTaxableBaseInCents: $simplifiedTaxableBaseInCents, simplifiedTaxInCents: $simplifiedTaxInCents, simplifiedEstimatedRefundInCents: $simplifiedEstimatedRefundInCents, simplifiedEffectiveRatePercent: $simplifiedEffectiveRatePercent, recommendedRegime: $recommendedRegime, savingsDeltaInCents: $savingsDeltaInCents, requestedFiscalYear: $requestedFiscalYear, effectiveFiscalYear: $effectiveFiscalYear, isFallbackTaxTable: $isFallbackTaxTable, isProvisionalTaxTable: $isProvisionalTaxTable)';
 }
 
 
@@ -53,7 +68,7 @@ abstract mixin class $RefundSimulationCopyWith<$Res>  {
   factory $RefundSimulationCopyWith(RefundSimulation value, $Res Function(RefundSimulation) _then) = _$RefundSimulationCopyWithImpl;
 @useResult
 $Res call({
- int grossIncomeInCents, int totalDeductibleInCents, int taxableBaseInCents, int taxWithoutDeductionsInCents, int taxWithDeductionsInCents, int estimatedRefundInCents, double effectiveRatePercent
+ int grossIncomeInCents, int totalDeductibleInCents, int taxableBaseInCents, int taxWithoutDeductionsInCents, int taxWithDeductionsInCents, int estimatedRefundInCents, double effectiveRatePercent, int simplifiedDiscountInCents, int simplifiedDiscountCapInCents, int simplifiedTaxableBaseInCents, int simplifiedTaxInCents, int simplifiedEstimatedRefundInCents, double simplifiedEffectiveRatePercent, TaxRegime recommendedRegime, int savingsDeltaInCents, int requestedFiscalYear, int effectiveFiscalYear, bool isFallbackTaxTable, bool isProvisionalTaxTable
 });
 
 
@@ -70,7 +85,7 @@ class _$RefundSimulationCopyWithImpl<$Res>
 
 /// Create a copy of RefundSimulation
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? grossIncomeInCents = null,Object? totalDeductibleInCents = null,Object? taxableBaseInCents = null,Object? taxWithoutDeductionsInCents = null,Object? taxWithDeductionsInCents = null,Object? estimatedRefundInCents = null,Object? effectiveRatePercent = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? grossIncomeInCents = null,Object? totalDeductibleInCents = null,Object? taxableBaseInCents = null,Object? taxWithoutDeductionsInCents = null,Object? taxWithDeductionsInCents = null,Object? estimatedRefundInCents = null,Object? effectiveRatePercent = null,Object? simplifiedDiscountInCents = null,Object? simplifiedDiscountCapInCents = null,Object? simplifiedTaxableBaseInCents = null,Object? simplifiedTaxInCents = null,Object? simplifiedEstimatedRefundInCents = null,Object? simplifiedEffectiveRatePercent = null,Object? recommendedRegime = null,Object? savingsDeltaInCents = null,Object? requestedFiscalYear = null,Object? effectiveFiscalYear = null,Object? isFallbackTaxTable = null,Object? isProvisionalTaxTable = null,}) {
   return _then(_self.copyWith(
 grossIncomeInCents: null == grossIncomeInCents ? _self.grossIncomeInCents : grossIncomeInCents // ignore: cast_nullable_to_non_nullable
 as int,totalDeductibleInCents: null == totalDeductibleInCents ? _self.totalDeductibleInCents : totalDeductibleInCents // ignore: cast_nullable_to_non_nullable
@@ -79,7 +94,19 @@ as int,taxWithoutDeductionsInCents: null == taxWithoutDeductionsInCents ? _self.
 as int,taxWithDeductionsInCents: null == taxWithDeductionsInCents ? _self.taxWithDeductionsInCents : taxWithDeductionsInCents // ignore: cast_nullable_to_non_nullable
 as int,estimatedRefundInCents: null == estimatedRefundInCents ? _self.estimatedRefundInCents : estimatedRefundInCents // ignore: cast_nullable_to_non_nullable
 as int,effectiveRatePercent: null == effectiveRatePercent ? _self.effectiveRatePercent : effectiveRatePercent // ignore: cast_nullable_to_non_nullable
-as double,
+as double,simplifiedDiscountInCents: null == simplifiedDiscountInCents ? _self.simplifiedDiscountInCents : simplifiedDiscountInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedDiscountCapInCents: null == simplifiedDiscountCapInCents ? _self.simplifiedDiscountCapInCents : simplifiedDiscountCapInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedTaxableBaseInCents: null == simplifiedTaxableBaseInCents ? _self.simplifiedTaxableBaseInCents : simplifiedTaxableBaseInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedTaxInCents: null == simplifiedTaxInCents ? _self.simplifiedTaxInCents : simplifiedTaxInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedEstimatedRefundInCents: null == simplifiedEstimatedRefundInCents ? _self.simplifiedEstimatedRefundInCents : simplifiedEstimatedRefundInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedEffectiveRatePercent: null == simplifiedEffectiveRatePercent ? _self.simplifiedEffectiveRatePercent : simplifiedEffectiveRatePercent // ignore: cast_nullable_to_non_nullable
+as double,recommendedRegime: null == recommendedRegime ? _self.recommendedRegime : recommendedRegime // ignore: cast_nullable_to_non_nullable
+as TaxRegime,savingsDeltaInCents: null == savingsDeltaInCents ? _self.savingsDeltaInCents : savingsDeltaInCents // ignore: cast_nullable_to_non_nullable
+as int,requestedFiscalYear: null == requestedFiscalYear ? _self.requestedFiscalYear : requestedFiscalYear // ignore: cast_nullable_to_non_nullable
+as int,effectiveFiscalYear: null == effectiveFiscalYear ? _self.effectiveFiscalYear : effectiveFiscalYear // ignore: cast_nullable_to_non_nullable
+as int,isFallbackTaxTable: null == isFallbackTaxTable ? _self.isFallbackTaxTable : isFallbackTaxTable // ignore: cast_nullable_to_non_nullable
+as bool,isProvisionalTaxTable: null == isProvisionalTaxTable ? _self.isProvisionalTaxTable : isProvisionalTaxTable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -164,10 +191,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent,  int simplifiedDiscountInCents,  int simplifiedDiscountCapInCents,  int simplifiedTaxableBaseInCents,  int simplifiedTaxInCents,  int simplifiedEstimatedRefundInCents,  double simplifiedEffectiveRatePercent,  TaxRegime recommendedRegime,  int savingsDeltaInCents,  int requestedFiscalYear,  int effectiveFiscalYear,  bool isFallbackTaxTable,  bool isProvisionalTaxTable)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RefundSimulation() when $default != null:
-return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent);case _:
+return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent,_that.simplifiedDiscountInCents,_that.simplifiedDiscountCapInCents,_that.simplifiedTaxableBaseInCents,_that.simplifiedTaxInCents,_that.simplifiedEstimatedRefundInCents,_that.simplifiedEffectiveRatePercent,_that.recommendedRegime,_that.savingsDeltaInCents,_that.requestedFiscalYear,_that.effectiveFiscalYear,_that.isFallbackTaxTable,_that.isProvisionalTaxTable);case _:
   return orElse();
 
 }
@@ -185,10 +212,10 @@ return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxa
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent,  int simplifiedDiscountInCents,  int simplifiedDiscountCapInCents,  int simplifiedTaxableBaseInCents,  int simplifiedTaxInCents,  int simplifiedEstimatedRefundInCents,  double simplifiedEffectiveRatePercent,  TaxRegime recommendedRegime,  int savingsDeltaInCents,  int requestedFiscalYear,  int effectiveFiscalYear,  bool isFallbackTaxTable,  bool isProvisionalTaxTable)  $default,) {final _that = this;
 switch (_that) {
 case _RefundSimulation():
-return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent);case _:
+return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent,_that.simplifiedDiscountInCents,_that.simplifiedDiscountCapInCents,_that.simplifiedTaxableBaseInCents,_that.simplifiedTaxInCents,_that.simplifiedEstimatedRefundInCents,_that.simplifiedEffectiveRatePercent,_that.recommendedRegime,_that.savingsDeltaInCents,_that.requestedFiscalYear,_that.effectiveFiscalYear,_that.isFallbackTaxTable,_that.isProvisionalTaxTable);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +232,10 @@ return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxa
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int grossIncomeInCents,  int totalDeductibleInCents,  int taxableBaseInCents,  int taxWithoutDeductionsInCents,  int taxWithDeductionsInCents,  int estimatedRefundInCents,  double effectiveRatePercent,  int simplifiedDiscountInCents,  int simplifiedDiscountCapInCents,  int simplifiedTaxableBaseInCents,  int simplifiedTaxInCents,  int simplifiedEstimatedRefundInCents,  double simplifiedEffectiveRatePercent,  TaxRegime recommendedRegime,  int savingsDeltaInCents,  int requestedFiscalYear,  int effectiveFiscalYear,  bool isFallbackTaxTable,  bool isProvisionalTaxTable)?  $default,) {final _that = this;
 switch (_that) {
 case _RefundSimulation() when $default != null:
-return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent);case _:
+return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxableBaseInCents,_that.taxWithoutDeductionsInCents,_that.taxWithDeductionsInCents,_that.estimatedRefundInCents,_that.effectiveRatePercent,_that.simplifiedDiscountInCents,_that.simplifiedDiscountCapInCents,_that.simplifiedTaxableBaseInCents,_that.simplifiedTaxInCents,_that.simplifiedEstimatedRefundInCents,_that.simplifiedEffectiveRatePercent,_that.recommendedRegime,_that.savingsDeltaInCents,_that.requestedFiscalYear,_that.effectiveFiscalYear,_that.isFallbackTaxTable,_that.isProvisionalTaxTable);case _:
   return null;
 
 }
@@ -220,24 +247,51 @@ return $default(_that.grossIncomeInCents,_that.totalDeductibleInCents,_that.taxa
 
 
 class _RefundSimulation implements RefundSimulation {
-  const _RefundSimulation({required this.grossIncomeInCents, required this.totalDeductibleInCents, required this.taxableBaseInCents, required this.taxWithoutDeductionsInCents, required this.taxWithDeductionsInCents, required this.estimatedRefundInCents, required this.effectiveRatePercent});
+  const _RefundSimulation({required this.grossIncomeInCents, required this.totalDeductibleInCents, required this.taxableBaseInCents, required this.taxWithoutDeductionsInCents, required this.taxWithDeductionsInCents, required this.estimatedRefundInCents, required this.effectiveRatePercent, required this.simplifiedDiscountInCents, required this.simplifiedDiscountCapInCents, required this.simplifiedTaxableBaseInCents, required this.simplifiedTaxInCents, required this.simplifiedEstimatedRefundInCents, required this.simplifiedEffectiveRatePercent, required this.recommendedRegime, required this.savingsDeltaInCents, required this.requestedFiscalYear, required this.effectiveFiscalYear, required this.isFallbackTaxTable, required this.isProvisionalTaxTable});
   
 
 /// Gross annual income declared by the user (centavos).
 @override final  int grossIncomeInCents;
-/// Total deductible amount from registered expenses (centavos).
+/// Total deductible amount applied in Modelo Completo (centavos).
 @override final  int totalDeductibleInCents;
-/// Taxable base = gross income - total deductible (centavos).
+/// Modelo Completo taxable base = max(0, gross - deductible) (centavos).
 @override final  int taxableBaseInCents;
 /// Income tax calculated on gross income without any deductions (centavos).
 @override final  int taxWithoutDeductionsInCents;
-/// Income tax calculated on taxable base (with deductions applied) (centavos).
+/// Income tax owed under Modelo Completo (centavos).
 @override final  int taxWithDeductionsInCents;
-/// Estimated refund = tax without deductions - tax with deductions (centavos).
-/// Positive means the user gets money back. Negative means extra tax to pay.
+/// Estimated savings under Modelo Completo = taxWithout - taxWith
+/// (centavos).
 @override final  int estimatedRefundInCents;
-/// Effective tax rate after deductions, as a percentage (e.g. 15.3).
+/// Effective tax rate under Modelo Completo as a percentage (e.g. 11.15).
 @override final  double effectiveRatePercent;
+/// Discount applied under Desconto Simplificado (centavos).
+@override final  int simplifiedDiscountInCents;
+/// Configured Receita Federal annual ceiling for Desconto Simplificado
+/// (centavos).
+@override final  int simplifiedDiscountCapInCents;
+/// Desconto Simplificado taxable base = max(0, gross - simplifiedDiscount)
+/// (centavos).
+@override final  int simplifiedTaxableBaseInCents;
+/// Income tax owed under Desconto Simplificado (centavos).
+@override final  int simplifiedTaxInCents;
+/// Estimated savings under Desconto Simplificado =
+/// taxWithout - simplifiedTax (centavos).
+@override final  int simplifiedEstimatedRefundInCents;
+/// Effective tax rate under Desconto Simplificado as a percentage.
+@override final  double simplifiedEffectiveRatePercent;
+/// Recommended filing regime minimizing tax owed.
+@override final  TaxRegime recommendedRegime;
+/// Non-negative tax savings difference between the two regimes (centavos).
+@override final  int savingsDeltaInCents;
+/// Fiscal year originally requested for simulation.
+@override final  int requestedFiscalYear;
+/// Effective fiscal year whose tax table was applied.
+@override final  int effectiveFiscalYear;
+/// Whether parameters came from a nearest-year fallback.
+@override final  bool isFallbackTaxTable;
+/// Whether the effective fiscal-year tax table is marked provisional.
+@override final  bool isProvisionalTaxTable;
 
 /// Create a copy of RefundSimulation
 /// with the given fields replaced by the non-null parameter values.
@@ -249,16 +303,16 @@ _$RefundSimulationCopyWith<_RefundSimulation> get copyWith => __$RefundSimulatio
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RefundSimulation&&(identical(other.grossIncomeInCents, grossIncomeInCents) || other.grossIncomeInCents == grossIncomeInCents)&&(identical(other.totalDeductibleInCents, totalDeductibleInCents) || other.totalDeductibleInCents == totalDeductibleInCents)&&(identical(other.taxableBaseInCents, taxableBaseInCents) || other.taxableBaseInCents == taxableBaseInCents)&&(identical(other.taxWithoutDeductionsInCents, taxWithoutDeductionsInCents) || other.taxWithoutDeductionsInCents == taxWithoutDeductionsInCents)&&(identical(other.taxWithDeductionsInCents, taxWithDeductionsInCents) || other.taxWithDeductionsInCents == taxWithDeductionsInCents)&&(identical(other.estimatedRefundInCents, estimatedRefundInCents) || other.estimatedRefundInCents == estimatedRefundInCents)&&(identical(other.effectiveRatePercent, effectiveRatePercent) || other.effectiveRatePercent == effectiveRatePercent));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RefundSimulation&&(identical(other.grossIncomeInCents, grossIncomeInCents) || other.grossIncomeInCents == grossIncomeInCents)&&(identical(other.totalDeductibleInCents, totalDeductibleInCents) || other.totalDeductibleInCents == totalDeductibleInCents)&&(identical(other.taxableBaseInCents, taxableBaseInCents) || other.taxableBaseInCents == taxableBaseInCents)&&(identical(other.taxWithoutDeductionsInCents, taxWithoutDeductionsInCents) || other.taxWithoutDeductionsInCents == taxWithoutDeductionsInCents)&&(identical(other.taxWithDeductionsInCents, taxWithDeductionsInCents) || other.taxWithDeductionsInCents == taxWithDeductionsInCents)&&(identical(other.estimatedRefundInCents, estimatedRefundInCents) || other.estimatedRefundInCents == estimatedRefundInCents)&&(identical(other.effectiveRatePercent, effectiveRatePercent) || other.effectiveRatePercent == effectiveRatePercent)&&(identical(other.simplifiedDiscountInCents, simplifiedDiscountInCents) || other.simplifiedDiscountInCents == simplifiedDiscountInCents)&&(identical(other.simplifiedDiscountCapInCents, simplifiedDiscountCapInCents) || other.simplifiedDiscountCapInCents == simplifiedDiscountCapInCents)&&(identical(other.simplifiedTaxableBaseInCents, simplifiedTaxableBaseInCents) || other.simplifiedTaxableBaseInCents == simplifiedTaxableBaseInCents)&&(identical(other.simplifiedTaxInCents, simplifiedTaxInCents) || other.simplifiedTaxInCents == simplifiedTaxInCents)&&(identical(other.simplifiedEstimatedRefundInCents, simplifiedEstimatedRefundInCents) || other.simplifiedEstimatedRefundInCents == simplifiedEstimatedRefundInCents)&&(identical(other.simplifiedEffectiveRatePercent, simplifiedEffectiveRatePercent) || other.simplifiedEffectiveRatePercent == simplifiedEffectiveRatePercent)&&(identical(other.recommendedRegime, recommendedRegime) || other.recommendedRegime == recommendedRegime)&&(identical(other.savingsDeltaInCents, savingsDeltaInCents) || other.savingsDeltaInCents == savingsDeltaInCents)&&(identical(other.requestedFiscalYear, requestedFiscalYear) || other.requestedFiscalYear == requestedFiscalYear)&&(identical(other.effectiveFiscalYear, effectiveFiscalYear) || other.effectiveFiscalYear == effectiveFiscalYear)&&(identical(other.isFallbackTaxTable, isFallbackTaxTable) || other.isFallbackTaxTable == isFallbackTaxTable)&&(identical(other.isProvisionalTaxTable, isProvisionalTaxTable) || other.isProvisionalTaxTable == isProvisionalTaxTable));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,grossIncomeInCents,totalDeductibleInCents,taxableBaseInCents,taxWithoutDeductionsInCents,taxWithDeductionsInCents,estimatedRefundInCents,effectiveRatePercent);
+int get hashCode => Object.hashAll([runtimeType,grossIncomeInCents,totalDeductibleInCents,taxableBaseInCents,taxWithoutDeductionsInCents,taxWithDeductionsInCents,estimatedRefundInCents,effectiveRatePercent,simplifiedDiscountInCents,simplifiedDiscountCapInCents,simplifiedTaxableBaseInCents,simplifiedTaxInCents,simplifiedEstimatedRefundInCents,simplifiedEffectiveRatePercent,recommendedRegime,savingsDeltaInCents,requestedFiscalYear,effectiveFiscalYear,isFallbackTaxTable,isProvisionalTaxTable]);
 
 @override
 String toString() {
-  return 'RefundSimulation(grossIncomeInCents: $grossIncomeInCents, totalDeductibleInCents: $totalDeductibleInCents, taxableBaseInCents: $taxableBaseInCents, taxWithoutDeductionsInCents: $taxWithoutDeductionsInCents, taxWithDeductionsInCents: $taxWithDeductionsInCents, estimatedRefundInCents: $estimatedRefundInCents, effectiveRatePercent: $effectiveRatePercent)';
+  return 'RefundSimulation(grossIncomeInCents: $grossIncomeInCents, totalDeductibleInCents: $totalDeductibleInCents, taxableBaseInCents: $taxableBaseInCents, taxWithoutDeductionsInCents: $taxWithoutDeductionsInCents, taxWithDeductionsInCents: $taxWithDeductionsInCents, estimatedRefundInCents: $estimatedRefundInCents, effectiveRatePercent: $effectiveRatePercent, simplifiedDiscountInCents: $simplifiedDiscountInCents, simplifiedDiscountCapInCents: $simplifiedDiscountCapInCents, simplifiedTaxableBaseInCents: $simplifiedTaxableBaseInCents, simplifiedTaxInCents: $simplifiedTaxInCents, simplifiedEstimatedRefundInCents: $simplifiedEstimatedRefundInCents, simplifiedEffectiveRatePercent: $simplifiedEffectiveRatePercent, recommendedRegime: $recommendedRegime, savingsDeltaInCents: $savingsDeltaInCents, requestedFiscalYear: $requestedFiscalYear, effectiveFiscalYear: $effectiveFiscalYear, isFallbackTaxTable: $isFallbackTaxTable, isProvisionalTaxTable: $isProvisionalTaxTable)';
 }
 
 
@@ -269,7 +323,7 @@ abstract mixin class _$RefundSimulationCopyWith<$Res> implements $RefundSimulati
   factory _$RefundSimulationCopyWith(_RefundSimulation value, $Res Function(_RefundSimulation) _then) = __$RefundSimulationCopyWithImpl;
 @override @useResult
 $Res call({
- int grossIncomeInCents, int totalDeductibleInCents, int taxableBaseInCents, int taxWithoutDeductionsInCents, int taxWithDeductionsInCents, int estimatedRefundInCents, double effectiveRatePercent
+ int grossIncomeInCents, int totalDeductibleInCents, int taxableBaseInCents, int taxWithoutDeductionsInCents, int taxWithDeductionsInCents, int estimatedRefundInCents, double effectiveRatePercent, int simplifiedDiscountInCents, int simplifiedDiscountCapInCents, int simplifiedTaxableBaseInCents, int simplifiedTaxInCents, int simplifiedEstimatedRefundInCents, double simplifiedEffectiveRatePercent, TaxRegime recommendedRegime, int savingsDeltaInCents, int requestedFiscalYear, int effectiveFiscalYear, bool isFallbackTaxTable, bool isProvisionalTaxTable
 });
 
 
@@ -286,7 +340,7 @@ class __$RefundSimulationCopyWithImpl<$Res>
 
 /// Create a copy of RefundSimulation
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? grossIncomeInCents = null,Object? totalDeductibleInCents = null,Object? taxableBaseInCents = null,Object? taxWithoutDeductionsInCents = null,Object? taxWithDeductionsInCents = null,Object? estimatedRefundInCents = null,Object? effectiveRatePercent = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? grossIncomeInCents = null,Object? totalDeductibleInCents = null,Object? taxableBaseInCents = null,Object? taxWithoutDeductionsInCents = null,Object? taxWithDeductionsInCents = null,Object? estimatedRefundInCents = null,Object? effectiveRatePercent = null,Object? simplifiedDiscountInCents = null,Object? simplifiedDiscountCapInCents = null,Object? simplifiedTaxableBaseInCents = null,Object? simplifiedTaxInCents = null,Object? simplifiedEstimatedRefundInCents = null,Object? simplifiedEffectiveRatePercent = null,Object? recommendedRegime = null,Object? savingsDeltaInCents = null,Object? requestedFiscalYear = null,Object? effectiveFiscalYear = null,Object? isFallbackTaxTable = null,Object? isProvisionalTaxTable = null,}) {
   return _then(_RefundSimulation(
 grossIncomeInCents: null == grossIncomeInCents ? _self.grossIncomeInCents : grossIncomeInCents // ignore: cast_nullable_to_non_nullable
 as int,totalDeductibleInCents: null == totalDeductibleInCents ? _self.totalDeductibleInCents : totalDeductibleInCents // ignore: cast_nullable_to_non_nullable
@@ -295,7 +349,19 @@ as int,taxWithoutDeductionsInCents: null == taxWithoutDeductionsInCents ? _self.
 as int,taxWithDeductionsInCents: null == taxWithDeductionsInCents ? _self.taxWithDeductionsInCents : taxWithDeductionsInCents // ignore: cast_nullable_to_non_nullable
 as int,estimatedRefundInCents: null == estimatedRefundInCents ? _self.estimatedRefundInCents : estimatedRefundInCents // ignore: cast_nullable_to_non_nullable
 as int,effectiveRatePercent: null == effectiveRatePercent ? _self.effectiveRatePercent : effectiveRatePercent // ignore: cast_nullable_to_non_nullable
-as double,
+as double,simplifiedDiscountInCents: null == simplifiedDiscountInCents ? _self.simplifiedDiscountInCents : simplifiedDiscountInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedDiscountCapInCents: null == simplifiedDiscountCapInCents ? _self.simplifiedDiscountCapInCents : simplifiedDiscountCapInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedTaxableBaseInCents: null == simplifiedTaxableBaseInCents ? _self.simplifiedTaxableBaseInCents : simplifiedTaxableBaseInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedTaxInCents: null == simplifiedTaxInCents ? _self.simplifiedTaxInCents : simplifiedTaxInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedEstimatedRefundInCents: null == simplifiedEstimatedRefundInCents ? _self.simplifiedEstimatedRefundInCents : simplifiedEstimatedRefundInCents // ignore: cast_nullable_to_non_nullable
+as int,simplifiedEffectiveRatePercent: null == simplifiedEffectiveRatePercent ? _self.simplifiedEffectiveRatePercent : simplifiedEffectiveRatePercent // ignore: cast_nullable_to_non_nullable
+as double,recommendedRegime: null == recommendedRegime ? _self.recommendedRegime : recommendedRegime // ignore: cast_nullable_to_non_nullable
+as TaxRegime,savingsDeltaInCents: null == savingsDeltaInCents ? _self.savingsDeltaInCents : savingsDeltaInCents // ignore: cast_nullable_to_non_nullable
+as int,requestedFiscalYear: null == requestedFiscalYear ? _self.requestedFiscalYear : requestedFiscalYear // ignore: cast_nullable_to_non_nullable
+as int,effectiveFiscalYear: null == effectiveFiscalYear ? _self.effectiveFiscalYear : effectiveFiscalYear // ignore: cast_nullable_to_non_nullable
+as int,isFallbackTaxTable: null == isFallbackTaxTable ? _self.isFallbackTaxTable : isFallbackTaxTable // ignore: cast_nullable_to_non_nullable
+as bool,isProvisionalTaxTable: null == isProvisionalTaxTable ? _self.isProvisionalTaxTable : isProvisionalTaxTable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

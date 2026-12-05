@@ -1,3 +1,4 @@
+import 'package:deduzai/core/domain/models/fiscal_year_tax_config.dart';
 import 'package:deduzai/core/domain/models/refund_simulation.dart';
 import 'package:deduzai/core/domain/models/tax_brackets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -8,35 +9,63 @@ part 'refund_simulation_service.g.dart';
 RefundSimulationService refundSimulationService(Ref ref) =>
     const RefundSimulationService();
 
-/// Computes the estimated income tax refund based on gross income and deductions.
+/// Computes side-by-side Brazilian IRPF tax estimates comparing
+/// Modelo Completo and Desconto Simplificado.
 class RefundSimulationService {
   const RefundSimulationService();
 
-  /// Simulates the refund for a given [grossIncomeInCents], [totalDeductibleInCents],
-  /// and [fiscalYear].
+  /// Simulates both Modelo Completo and Desconto Simplificado for a given
+  /// [grossIncomeInCents], [totalDeductibleInCents], and [fiscalYear].
   ///
-  /// The estimation assumes the user's employer withheld tax on the full gross income
-  /// (without deductions). The refund is the difference between tax paid on gross income
-  /// and tax actually owed after deductions.
+  /// The estimation assumes tax is computed on declared taxable gross annual
+  /// income. Savings for each regime equal tax without deductions minus tax
+  /// owed under that regime.
   RefundSimulation simulate({
     required int grossIncomeInCents,
     required int totalDeductibleInCents,
     required int fiscalYear,
   }) {
-    // Taxable base cannot go below zero
-    final taxableBase =
-        (grossIncomeInCents - totalDeductibleInCents).clamp(0, grossIncomeInCents);
+    final resolution = FiscalYearTaxConfig.resolve(fiscalYear);
+    final config = resolution.config;
+    final effectiveYear = resolution.effectiveYear;
 
-    final taxWithout =
-        TaxBrackets.computeTaxInCents(grossIncomeInCents, fiscalYear);
-    final taxWith = TaxBrackets.computeTaxInCents(taxableBase, fiscalYear);
+    final safeGross = grossIncomeInCents < 0 ? 0 : grossIncomeInCents;
+    final safeDeductible =
+        totalDeductibleInCents < 0 ? 0 : totalDeductibleInCents;
 
+    // Modelo Completo
+    final taxableBase = (safeGross - safeDeductible).clamp(0, safeGross);
+    final taxWithout = TaxBrackets.computeTaxInCents(safeGross, effectiveYear);
+    final taxWith = TaxBrackets.computeTaxInCents(taxableBase, effectiveYear);
     final refund = taxWithout - taxWith;
+    final effectiveRate = safeGross > 0 ? (taxWith / safeGross) * 100 : 0.0;
 
-    // Effective rate: tax with deductions / gross income
-    final effectiveRate = grossIncomeInCents > 0
-        ? (taxWith / grossIncomeInCents) * 100
-        : 0.0;
+    // Desconto Simplificado (replaces itemized & dependent deductions)
+    final rawSimplifiedDiscount =
+        (safeGross * config.simplifiedDiscountRatePercent / 100).round();
+    final simplifiedDiscount = rawSimplifiedDiscount.clamp(
+      0,
+      config.simplifiedDiscountCapInCents,
+    );
+    final simplifiedTaxableBase =
+        (safeGross - simplifiedDiscount).clamp(0, safeGross);
+    final simplifiedTax = TaxBrackets.computeTaxInCents(
+      simplifiedTaxableBase,
+      effectiveYear,
+    );
+    final simplifiedRefund = taxWithout - simplifiedTax;
+    final simplifiedEffectiveRate =
+        safeGross > 0 ? (simplifiedTax / safeGross) * 100 : 0.0;
+
+    final TaxRegime recommendedRegime;
+    if (taxWith < simplifiedTax) {
+      recommendedRegime = TaxRegime.complete;
+    } else if (simplifiedTax < taxWith) {
+      recommendedRegime = TaxRegime.simplified;
+    } else {
+      recommendedRegime = TaxRegime.tie;
+    }
+    final savingsDelta = (simplifiedTax - taxWith).abs();
 
     return RefundSimulation(
       grossIncomeInCents: grossIncomeInCents,
@@ -45,7 +74,21 @@ class RefundSimulationService {
       taxWithoutDeductionsInCents: taxWithout,
       taxWithDeductionsInCents: taxWith,
       estimatedRefundInCents: refund,
-      effectiveRatePercent: double.parse(effectiveRate.toStringAsFixed(2)),
+      effectiveRatePercent: _roundRate(effectiveRate),
+      simplifiedDiscountInCents: simplifiedDiscount,
+      simplifiedDiscountCapInCents: config.simplifiedDiscountCapInCents,
+      simplifiedTaxableBaseInCents: simplifiedTaxableBase,
+      simplifiedTaxInCents: simplifiedTax,
+      simplifiedEstimatedRefundInCents: simplifiedRefund,
+      simplifiedEffectiveRatePercent: _roundRate(simplifiedEffectiveRate),
+      recommendedRegime: recommendedRegime,
+      savingsDeltaInCents: savingsDelta,
+      requestedFiscalYear: resolution.requestedYear,
+      effectiveFiscalYear: resolution.effectiveYear,
+      isFallbackTaxTable: resolution.isFallback,
+      isProvisionalTaxTable: resolution.isProvisional,
     );
   }
+
+  double _roundRate(double rate) => double.parse(rate.toStringAsFixed(2));
 }
