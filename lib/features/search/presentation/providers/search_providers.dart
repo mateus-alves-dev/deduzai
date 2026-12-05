@@ -23,7 +23,10 @@ class SearchNotifier extends Notifier<SearchFilter> {
   Timer? _debounce;
 
   @override
-  SearchFilter build() => const SearchFilter();
+  SearchFilter build() {
+    ref.onDispose(() => _debounce?.cancel());
+    return const SearchFilter();
+  }
 
   void setQuery(String q) {
     _debounce?.cancel();
@@ -47,7 +50,17 @@ class SearchNotifier extends Notifier<SearchFilter> {
 
   void setSortOrder(SearchSortOrder s) => state = state.copyWith(sortOrder: s);
 
-  void clearAll() => state = const SearchFilter();
+  void clearAll() {
+    _debounce?.cancel();
+    state = const SearchFilter();
+  }
+
+  /// Replaces the active filter immediately, cancelling any pending query
+  /// debounce timer.
+  void applyFilter(SearchFilter filter) {
+    _debounce?.cancel();
+    state = filter;
+  }
 
   void applyFavorite(FilterFavorite fav) {
     final cats = fav.categorias == null

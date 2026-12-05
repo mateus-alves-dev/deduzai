@@ -39,6 +39,21 @@ class ReceiptDao extends DatabaseAccessor<AppDatabase>
         .map((list) => list.toSet());
   }
 
+  /// Watches all receipt `localPath` values grouped by `expenseId`.
+  Stream<Map<String, List<String>>> watchReceiptPathsByExpenseId() {
+    final query = selectOnly(receipts)
+      ..addColumns([receipts.expenseId, receipts.localPath]);
+    return query.watch().map((rows) {
+      final grouped = <String, List<String>>{};
+      for (final row in rows) {
+        final expenseId = row.read(receipts.expenseId)!;
+        final localPath = row.read(receipts.localPath)!;
+        grouped.putIfAbsent(expenseId, () => []).add(localPath);
+      }
+      return grouped;
+    });
+  }
+
   /// Returns receipts belonging to soft-deleted expenses (Spec 4.4).
   Stream<List<({Receipt receipt, Expense expense})>>
       watchArchivedReceiptsWithExpense() {

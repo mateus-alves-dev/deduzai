@@ -11,6 +11,7 @@ import 'package:deduzai/features/search/presentation/screens/search_screen.dart'
 import 'package:deduzai/features/settings/presentation/screens/privacy_policy_screen.dart';
 import 'package:deduzai/features/settings/presentation/screens/settings_screen.dart';
 import 'package:deduzai/features/settings/presentation/screens/terms_of_use_screen.dart';
+import 'package:deduzai/features/tax_readiness/presentation/screens/tax_readiness_audit_screen.dart';
 import 'package:deduzai/features/tips/presentation/screens/tips_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -61,6 +62,19 @@ final router = GoRouter(
           pageBuilder: (context, state) => const NoTransitionPage(
             child: AnnualSummaryScreen(),
           ),
+          routes: [
+            GoRoute(
+              path: 'audit',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) {
+                final yearParam = state.uri.queryParameters['year'];
+                final year = yearParam != null
+                    ? int.tryParse(yearParam)
+                    : null;
+                return TaxReadinessAuditScreen(fiscalYear: year);
+              },
+            ),
+          ],
         ),
         GoRoute(
           path: '/tips',
