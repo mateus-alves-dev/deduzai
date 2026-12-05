@@ -5,9 +5,12 @@ import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:deduzai/features/auth/data/biometric_auth_service.dart';
 import 'package:deduzai/features/auth/presentation/providers/app_lock_controller.dart';
+import 'package:deduzai/features/backup/presentation/providers/backup_providers.dart';
 import 'package:deduzai/features/notifications/data/notification_service.dart';
 import 'package:deduzai/features/notifications/domain/notification_scheduler.dart';
 import 'package:deduzai/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:deduzai/features/onboarding/presentation/providers/onboarding_providers.dart';
+import 'package:deduzai/features/settings/domain/local_data_erasure_service.dart';
 import 'package:deduzai/features/settings/presentation/providers/app_info_providers.dart';
 import 'package:deduzai/features/settings/presentation/providers/theme_mode_provider.dart';
 import 'package:flutter/foundation.dart';
@@ -398,6 +401,31 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   onTap: () => context.push('/receipts/archived'),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_forever_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
+                    'Apagar todos os dados',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Remove permanentemente despesas, comprovantes e ajustes',
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  onTap: () => _confirmAndEraseAllData(context, ref),
+                ),
               ],
             ),
           ),
@@ -435,6 +463,102 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           const _AppInfoFooter(),
         ],
+      ),
+    );
+  }
+
+  Future<void> _confirmAndEraseAllData(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final colorScheme = Theme.of(context).colorScheme;
+    final destructiveStyle = FilledButton.styleFrom(
+      backgroundColor: colorScheme.error,
+      foregroundColor: colorScheme.onError,
+    );
+
+    final step1Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Apagar todos os dados?'),
+        content: const Text(
+          'Esta ação excluirá permanentemente todas as despesas, '
+          'comprovantes (imagens e PDFs), dependentes, recorrências, '
+          'filtros salvos e preferências deste dispositivo.\n\n'
+          'Recomendamos criar um backup local em Configurações > Dados > '
+          'Backup e restauração antes de continuar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: destructiveStyle,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+
+    if (step1Confirmed != true || !context.mounted) return;
+
+    final step2Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar exclusão permanente'),
+        content: const Text(
+          'Tem certeza? Esta ação não pode ser desfeita e todos os '
+          'registros locais serão apagados definitivamente.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: destructiveStyle,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Apagar tudo permanentemente'),
+          ),
+        ],
+      ),
+    );
+
+    if (step2Confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(localDataErasureServiceProvider).eraseAllData();
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível apagar os dados. Tente novamente.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    ref.read(appLockControllerProvider.notifier).reset();
+    ref
+      ..invalidate(onboardingControllerProvider)
+      ..invalidate(themeModeProvider)
+      ..invalidate(reminderFrequencyProvider)
+      ..invalidate(reminderTimeOfDayProvider)
+      ..invalidate(monthlyReminderEnabledProvider)
+      ..invalidate(notificationBannerShouldShowProvider)
+      ..invalidate(lastBackupAtProvider);
+
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    context.go('/onboarding');
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Todos os dados locais foram apagados.'),
       ),
     );
   }

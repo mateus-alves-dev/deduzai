@@ -1,3 +1,4 @@
+import 'package:deduzai/core/config/app_legal_config.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
@@ -90,9 +91,19 @@ class TermsOfUseScreen extends StatelessWidget {
                 'República Federativa do Brasil.',
             outline,
           ),
+          _section(
+            'Contato',
+            'Em caso de dúvidas sobre estes Termos de Uso, suporte '
+                'técnico ou questões relacionadas à privacidade (LGPD), '
+                'entre em contato pelo e-mail:\n'
+                '${AppLegalConfig.supportEmail}\n\n'
+                'Central de suporte online:\n'
+                '${AppLegalConfig.supportUrl}',
+            outline,
+          ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Última atualização: março de 2026',
+            'Última atualização: ${AppLegalConfig.legalDocumentsUpdatedAt}',
             style: AppTextStyles.labelMedium.copyWith(
               color: Theme.of(context).colorScheme.outline,
             ),

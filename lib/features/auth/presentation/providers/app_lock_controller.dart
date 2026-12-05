@@ -154,6 +154,17 @@ class AppLockController extends _$AppLockController {
     if (ref.mounted) state = state.copyWith(gracePeriod: period);
   }
 
+  /// Resets in-memory lock state to disabled and unlocked after full local
+  /// data erasure.
+  void reset() {
+    state = const AppLockState(
+      enabled: false,
+      gracePeriod: BiometricGracePeriod.immediate,
+      isLocked: false,
+      isPrivacyOverlayVisible: false,
+    );
+  }
+
   /// Prompts the user to unlock the application when locked.
   Future<BiometricAuthResult> authenticate() async {
     if (!state.isLocked) return BiometricAuthResult.success;

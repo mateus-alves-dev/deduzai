@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidade — DeduzAí</title>
+  <meta name="description" content="Política de Privacidade do aplicativo DeduzAí em conformidade com a LGPD (Lei nº 13.709/2018).">
+  <style>
+    :root {
+      --primary: #0B6E75;
+      --primary-soft: #E6F4F5;
+      --secondary: #0F1D2E;
+      --ground: #F6F8FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --ink: #0F1D2E;
+      --ink-secondary: #526477;
+      --ink-muted: #64748B;
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #2DD4BF;
+        --primary-soft: #103A3F;
+        --secondary: #152436;
+        --ground: #0B121B;
+        --surface: #121C29;
+        --border: #223042;
+        --ink: #F1F5F9;
+        --ink-secondary: #94A3B8;
+        --ink-muted: #64748B;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, sans-serif;
+      background: var(--ground);
+      color: var(--ink);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover, a:focus-visible {
+      text-decoration: underline;
+    }
+
+    .topbar {
+      background: var(--secondary);
+      color: #F1F5F9;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .topbar-inner, .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 16px;
+      padding-bottom: 16px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+    }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.9375rem;
+    }
+
+    .nav a {
+      color: #CBD5E1;
+      font-weight: 500;
+    }
+
+    .nav a[aria-current="page"], .nav a:hover {
+      color: #FFFFFF;
+    }
+
+    .doc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(20px, 4vw, 36px);
+      margin: 28px 0 40px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.6rem, 3.5vw, 2rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .updated {
+      margin: 0 0 24px;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+
+    section {
+      margin-bottom: 24px;
+    }
+
+    section:last-child {
+      margin-bottom: 0;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.125rem;
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin: 0 0 10px;
+      color: var(--ink-secondary);
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    ul {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      color: var(--ink-secondary);
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    .callout {
+      background: var(--primary-soft);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 12px 0;
+      color: var(--ink);
+      font-size: 0.95rem;
+    }
+
+    code {
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.92em;
+      background: var(--primary-soft);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0 40px;
+      color: var(--ink-muted);
+      font-size: 0.875rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">DeduzAí</a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="index.html">Início</a>
+        <a href="privacy.html" aria-current="page">Política de Privacidade</a>
+        <a href="support.html">Suporte e FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="doc">
+      <h1>Política de Privacidade</h1>
+      <p class="updated">Última atualização: dezembro de 2026</p>
+
+      <section id="introducao">
+        <h2>1. Introdução</h2>
+        <p>
+          O DeduzAí é um aplicativo para registro e acompanhamento de gastos dedutíveis no
+          Imposto de Renda. Levamos a sua privacidade a sério e estamos comprometidos com a
+          proteção dos seus dados pessoais, em conformidade com a Lei Geral de Proteção de
+          Dados (LGPD — Lei nº 13.709/2018).
+        </p>
+      </section>
+
+      <section id="dados-locais">
+        <h2>2. Dados armazenados localmente</h2>
+        <p>
+          O aplicativo registra e armazena localmente no seu dispositivo as seguintes
+          informações:
+        </p>
+        <ul>
+          <li>Despesas dedutíveis (descrição, valores, categorias, datas, beneficiário e CNPJ do prestador)</li>
+          <li>Comprovantes fiscais em imagem e PDF</li>
+          <li>Dependentes cadastrados (nome, parentesco e data de nascimento)</li>
+          <li>Despesas recorrentes e regras de repetição</li>
+          <li>Preferências do aplicativo (perfil tributário, filtros salvos, tema, notificações e bloqueio biométrico)</li>
+          <li>Arquivos de backup local gerados por você</li>
+        </ul>
+      </section>
+
+      <section id="armazenamento-e-rede">
+        <h2>3. Armazenamento local e consulta opcional de CNPJ</h2>
+        <p>
+          Todos os seus registros pessoais e comprovantes são armazenados localmente no seu
+          dispositivo, em um banco de dados SQLite e no armazenamento interno do aplicativo.
+          O DeduzAí não possui conta de usuário nem servidores próprios para sincronização
+          em nuvem.
+        </p>
+        <div class="callout">
+          <strong>Uso de rede (consulta opcional de CNPJ):</strong> A única comunicação
+          externa de rede realizada pelo aplicativo é uma consulta pública e opcional via
+          HTTPS à <strong>BrasilAPI (<code>brasilapi.com.br</code>)</strong> para enriquecer
+          e categorizar automaticamente despesas a partir do CNPJ do prestador. Nessa
+          consulta, são enviados <strong>exclusivamente os 14 dígitos do CNPJ do
+          prestador</strong> — nenhuma identidade do usuário, CPF, valor, descrição,
+          dependente ou arquivo de comprovante é transmitido. Caso você esteja sem conexão
+          ou a consulta não seja utilizada, o cadastro continua funcionando normalmente.
+        </div>
+      </section>
+
+      <section id="compartilhamento">
+        <h2>4. Compartilhamento de dados</h2>
+        <p>
+          O DeduzAí não vende, aluga nem compartilha seus dados pessoais com terceiros, e
+          não utiliza SDKs de publicidade ou rastreamento comportamental.
+        </p>
+        <p>
+          Além da consulta opcional de CNPJ de 14 dígitos à BrasilAPI descrita acima, seus
+          dados só saem do dispositivo quando você opta expressamente por exportar ou
+          compartilhar um relatório, dossiê ou arquivo de backup local.
+        </p>
+      </section>
+
+      <section id="retencao-e-exclusao">
+        <h2>5. Retenção e exclusão de dados</h2>
+        <p>
+          Os comprovantes e registros de despesas são mantidos localmente enquanto
+          permanecerem no aplicativo. Recomendamos guardar os comprovantes originais por no
+          mínimo 5 anos, conforme exigência da Receita Federal para comprovação de deduções
+          no Imposto de Renda.
+        </p>
+        <p>
+          Você pode excluir todos os dados armazenados permanentemente a qualquer momento
+          em <strong>Configurações &gt; Dados &gt; Apagar todos os dados</strong> (após
+          confirmação em duas etapas) ou ao desinstalar o aplicativo.
+        </p>
+      </section>
+
+      <section id="direitos-lgpd">
+        <h2>6. Seus direitos (LGPD)</h2>
+        <p>Conforme a LGPD, você tem direito a:</p>
+        <ul>
+          <li>Acessar todos os seus dados armazenados</li>
+          <li>Corrigir dados incompletos ou desatualizados</li>
+          <li>Excluir permanentemente seus dados a qualquer momento</li>
+          <li>Exportar seus dados em formato portátil (backup local e relatórios)</li>
+        </ul>
+        <p>
+          Como os dados permanecem armazenados localmente no seu dispositivo, você exerce
+          esses direitos diretamente pelo aplicativo — inclusive pela opção "Apagar todos os
+          dados" nas Configurações — ou entrando em contato conosco pelo canal abaixo.
+        </p>
+      </section>
+
+      <section id="seguranca">
+        <h2>7. Segurança</h2>
+        <p>
+          A proteção dos seus dados conta com os mecanismos de segurança do seu dispositivo
+          (senha, biometria e criptografia de disco) e com o bloqueio opcional do aplicativo
+          configurável em <strong>Configurações &gt; Segurança</strong>. Recomendamos manter
+          o dispositivo protegido e realizar cópias de segurança periódicas.
+        </p>
+      </section>
+
+      <section id="alteracoes">
+        <h2>8. Alterações nesta política</h2>
+        <p>
+          Esta política pode ser atualizada periodicamente. Alterações relevantes serão
+          comunicadas por meio de atualizações do aplicativo e nesta página pública.
+        </p>
+      </section>
+
+      <section id="contato">
+        <h2>9. Contato (Suporte e Encarregado / DPO — LGPD)</h2>
+        <p>
+          Para dúvidas sobre esta Política de Privacidade, suporte ou solicitações
+          relacionadas aos seus direitos sob a LGPD, entre em contato pelo e-mail:
+          <a href="mailto:suporte@deduzai.app">suporte@deduzai.app</a>.
+        </p>
+        <p>
+          Para perguntas frequentes e orientações de uso, visite também a nossa
+          <a href="support.html">Central de Suporte e FAQ</a>.
+        </p>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© 2026 DeduzAí</span>
+      <span>
+        <a href="index.html">Início</a> ·
+        <a href="support.html">Suporte e FAQ</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

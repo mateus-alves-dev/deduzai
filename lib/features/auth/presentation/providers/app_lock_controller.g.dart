@@ -143,7 +143,7 @@ final class AppLockControllerProvider
   }
 }
 
-String _$appLockControllerHash() => r'1582d3bcf97ea0978173a7117761b652ac23a35f';
+String _$appLockControllerHash() => r'7fa51bbb86da221c8c2cc8e90dd19d339a6e191f';
 
 /// Manages biometric/device-credential app lock state, persistence, grace-period
 /// re-locking on lifecycle transitions, and lockout/recovery flows.

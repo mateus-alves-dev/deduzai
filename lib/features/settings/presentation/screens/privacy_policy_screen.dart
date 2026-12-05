@@ -1,3 +1,4 @@
+import 'package:deduzai/core/config/app_legal_config.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
@@ -26,38 +27,60 @@ class PrivacyPolicyScreen extends StatelessWidget {
             outline,
           ),
           _section(
-            'Dados coletados',
-            'O aplicativo coleta e armazena localmente no seu '
+            'Dados armazenados localmente',
+            'O aplicativo registra e armazena localmente no seu '
                 'dispositivo as seguintes informações:\n'
-                '• Descrição e valores de despesas dedutíveis\n'
-                '• Categorias de dedução (saúde, educação, etc.)\n'
-                '• Datas das despesas\n'
-                '• Imagens de comprovantes fiscais\n'
-                '• Preferências de configuração (notificações)',
+                '• Despesas dedutíveis (descrição, valores, categorias, '
+                'datas, beneficiário e CNPJ do prestador)\n'
+                '• Comprovantes fiscais em imagem e PDF\n'
+                '• Dependentes cadastrados (nome, parentesco e data de '
+                'nascimento)\n'
+                '• Despesas recorrentes e regras de repetição\n'
+                '• Preferências do aplicativo (perfil tributário, filtros '
+                'salvos, tema, notificações e bloqueio biométrico)\n'
+                '• Arquivos de backup local gerados por você',
             outline,
           ),
           _section(
-            'Armazenamento local',
-            'Todos os seus dados são armazenados exclusivamente no '
-                'seu dispositivo, utilizando um banco de dados local '
-                '(SQLite). Nenhum dado é enviado para servidores externos. '
-                'O aplicativo funciona inteiramente offline.',
+            'Armazenamento local e consulta opcional de CNPJ',
+            'Todos os seus registros pessoais e comprovantes são '
+                'armazenados localmente no seu dispositivo, em um banco de '
+                'dados SQLite e no armazenamento interno do aplicativo. O '
+                'DeduzAí não possui conta de usuário nem servidores próprios '
+                'para sincronização em nuvem.\n\n'
+                'A única comunicação externa de rede realizada pelo '
+                'aplicativo é uma consulta pública e opcional via HTTPS à '
+                'BrasilAPI (brasilapi.com.br) para enriquecer e categorizar '
+                'automaticamente despesas a partir do CNPJ do prestador. '
+                'Nessa consulta, são enviados exclusivamente os 14 dígitos '
+                'do CNPJ do prestador — nenhuma identidade do usuário, CPF, '
+                'valor, descrição, dependente ou arquivo de comprovante é '
+                'transmitido. Caso você esteja sem conexão ou a consulta '
+                'não seja utilizada, o cadastro continua funcionando '
+                'normalmente.',
             outline,
           ),
           _section(
             'Compartilhamento de dados',
-            'O DeduzAí não compartilha, vende ou transfere seus '
-                'dados pessoais para terceiros. As informações permanecem '
-                'sob seu controle total no dispositivo.',
+            'O DeduzAí não vende, aluga nem compartilha seus dados '
+                'pessoais com terceiros, e não utiliza SDKs de publicidade '
+                'ou rastreamento comportamental.\n\n'
+                'Além da consulta opcional de CNPJ de 14 dígitos à '
+                'BrasilAPI descrita acima, seus dados só saem do dispositivo '
+                'quando você opta expressamente por exportar ou compartilhar '
+                'um relatório, dossiê ou arquivo de backup local.',
             outline,
           ),
           _section(
-            'Retenção de dados',
+            'Retenção e exclusão de dados',
             'Os comprovantes e registros de despesas são mantidos '
-                'enquanto o aplicativo estiver instalado. Recomendamos '
-                'manter os comprovantes por no mínimo 5 anos, conforme '
-                'exigência da Receita Federal para comprovação de '
-                'deduções no Imposto de Renda.',
+                'localmente enquanto permanecerem no aplicativo. '
+                'Recomendamos guardar os comprovantes originais por no '
+                'mínimo 5 anos, conforme exigência da Receita Federal para '
+                'comprovação de deduções no Imposto de Renda.\n\n'
+                'Você pode excluir todos os dados armazenados a qualquer '
+                'momento em Configurações > Dados > Apagar todos os dados, '
+                'ou ao desinstalar o aplicativo.',
             outline,
           ),
           _section(
@@ -65,31 +88,47 @@ class PrivacyPolicyScreen extends StatelessWidget {
             'Conforme a LGPD, você tem direito a:\n'
                 '• Acessar todos os seus dados armazenados\n'
                 '• Corrigir dados incompletos ou desatualizados\n'
-                '• Excluir seus dados a qualquer momento\n'
-                '• Exportar seus dados\n\n'
-                'Como os dados são armazenados localmente, você exerce '
-                'esses direitos diretamente pelo aplicativo ou ao '
-                'desinstalá-lo.',
+                '• Excluir permanentemente seus dados a qualquer momento\n'
+                '• Exportar seus dados em formato portátil (backup local e '
+                'relatórios)\n\n'
+                'Como os dados permanecem armazenados localmente no seu '
+                'dispositivo, você exerce esses direitos diretamente pelo '
+                'aplicativo — inclusive pela opção "Apagar todos os dados" '
+                'nas Configurações — ou entrando em contato conosco pelo '
+                'canal abaixo.',
             outline,
           ),
           _section(
             'Segurança',
-            'A segurança dos seus dados depende das medidas de '
-                'proteção do seu dispositivo (senha, biometria, '
-                'criptografia de disco). Recomendamos manter seu '
-                'dispositivo protegido com senha ou biometria.',
+            'A proteção dos seus dados conta com os mecanismos de '
+                'segurança do seu dispositivo (senha, biometria e '
+                'criptografia de disco) e com o bloqueio opcional do '
+                'aplicativo configurável em Configurações > Segurança. '
+                'Recomendamos manter o dispositivo protegido e realizar '
+                'cópias de segurança periódicas.',
             outline,
           ),
           _section(
             'Alterações nesta política',
             'Esta política pode ser atualizada periodicamente. '
                 'Alterações relevantes serão comunicadas por meio de '
-                'atualizações do aplicativo.',
+                'atualizações do aplicativo e na página pública da Política '
+                'de Privacidade.',
+            outline,
+          ),
+          _section(
+            'Contato',
+            'Para dúvidas sobre esta Política de Privacidade, suporte '
+                'ou solicitações relacionadas aos seus direitos sob a LGPD '
+                '(encarregado / DPO), entre em contato pelo e-mail:\n'
+                '${AppLegalConfig.supportEmail}\n\n'
+                'Versão pública online:\n'
+                '${AppLegalConfig.privacyPolicyUrl}',
             outline,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Última atualização: março de 2026',
+            'Última atualização: ${AppLegalConfig.legalDocumentsUpdatedAt}',
             style: AppTextStyles.labelMedium.copyWith(
               color: Theme.of(context).colorScheme.outline,
             ),

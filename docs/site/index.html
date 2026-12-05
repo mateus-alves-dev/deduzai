@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeduzAí — Organize seus gastos dedutíveis do IRPF com privacidade</title>
+  <meta name="description" content="DeduzAí ajuda você a registrar e acompanhar gastos dedutíveis no Imposto de Renda com armazenamento local no seu dispositivo.">
+  <style>
+    :root {
+      --primary: #0B6E75;
+      --primary-dark: #08545A;
+      --primary-soft: #E6F4F5;
+      --secondary: #0F1D2E;
+      --ground: #F6F8FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --ink: #0F1D2E;
+      --ink-secondary: #526477;
+      --ink-muted: #64748B;
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #2DD4BF;
+        --primary-dark: #14B8A6;
+        --primary-soft: #103A3F;
+        --secondary: #152436;
+        --ground: #0B121B;
+        --surface: #121C29;
+        --border: #223042;
+        --ink: #F1F5F9;
+        --ink-secondary: #94A3B8;
+        --ink-muted: #64748B;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, sans-serif;
+      background: var(--ground);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover, a:focus-visible {
+      text-decoration: underline;
+    }
+
+    .topbar {
+      background: var(--secondary);
+      color: #F1F5F9;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .topbar-inner, .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 16px;
+      padding-bottom: 16px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+    }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.9375rem;
+    }
+
+    .nav a {
+      color: #CBD5E1;
+      font-weight: 500;
+    }
+
+    .nav a[aria-current="page"], .nav a:hover {
+      color: #FFFFFF;
+    }
+
+    .hero {
+      padding: 44px 0 28px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.75rem, 4vw, 2.35rem);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .lead {
+      margin: 0 0 24px;
+      color: var(--ink-secondary);
+      font-size: 1.0625rem;
+      max-width: 640px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .btn-primary {
+        color: #0B121B;
+      }
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+      text-decoration: none;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin: 24px 0 40px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.9375rem;
+    }
+
+    .notice {
+      background: var(--primary-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 40px;
+    }
+
+    .notice h2 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .notice p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.9375rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0 40px;
+      color: var(--ink-muted);
+      font-size: 0.875rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">DeduzAí</a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="index.html" aria-current="page">Início</a>
+        <a href="privacy.html">Política de Privacidade</a>
+        <a href="support.html">Suporte e FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Privacidade em primeiro lugar • LGPD</span>
+      <h1>Seus gastos dedutíveis do Imposto de Renda organizados no seu dispositivo</h1>
+      <p class="lead">
+        O DeduzAí ajuda você a registrar despesas de saúde, educação, previdência,
+        dependentes e comprovantes em imagem ou PDF ao longo do ano fiscal, mantendo seus
+        dados sob seu controle local.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="privacy.html">Ler Política de Privacidade</a>
+        <a class="btn btn-secondary" href="support.html">Central de Suporte e FAQ</a>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Principais pilares">
+      <article class="card">
+        <h2>Armazenamento local</h2>
+        <p>
+          Despesas, comprovantes (imagem e PDF), dependentes, recorrências e
+          preferências ficam salvos apenas no seu aparelho, sem conta obrigatória nem
+          nuvem proprietária.
+        </p>
+      </article>
+      <article class="card">
+        <h2>Transparência de rede</h2>
+        <p>
+          A única requisição externa é a consulta opcional de CNPJ (14 dígitos) à
+          BrasilAPI (<code>brasilapi.com.br</code>) para sugerir categoria — sem enviar
+          CPF, valores ou comprovantes.
+        </p>
+      </article>
+      <article class="card">
+        <h2>Controle total dos dados</h2>
+        <p>
+          Exporte backups locais portáteis quando quiser e apague todos os dados
+          permanentemente direto em <strong>Configurações &gt; Dados</strong>.
+        </p>
+      </article>
+    </section>
+
+    <section class="notice">
+      <h2>Precisa de ajuda ou quer exercer seus direitos sob a LGPD?</h2>
+      <p>
+        Consulte a <a href="support.html">Central de Suporte e FAQ</a> ou envie uma
+        mensagem para <a href="mailto:suporte@deduzai.app">suporte@deduzai.app</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© 2026 DeduzAí</span>
+      <span>
+        <a href="privacy.html">Política de Privacidade</a> ·
+        <a href="support.html">Suporte</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>
