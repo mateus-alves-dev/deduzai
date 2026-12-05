@@ -1,8 +1,11 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/features/expense_entry/data/ocr_service.dart';
+import 'package:deduzai/features/expense_entry/data/pdf_receipt_service.dart';
+import 'package:deduzai/features/expense_entry/presentation/widgets/receipt_timeout_dialog.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,67 +21,99 @@ class CameraCaptureScreen extends ConsumerStatefulWidget {
 
 class _CameraCaptureScreenState extends ConsumerState<CameraCaptureScreen> {
   bool _isProcessing = false;
-  Timer? _timeoutTimer;
-
-  @override
-  void dispose() {
-    _timeoutTimer?.cancel();
-    super.dispose();
-  }
+  bool _handlingSelection = false;
 
   Future<void> _captureFromSource(ImageSource source) async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: source, imageQuality: 85);
-    if (picked == null || !mounted) return;
+    if (_handlingSelection) return;
+    _handlingSelection = true;
+    try {
+      final picker = ImagePicker();
+      final service = ref.read(ocrServiceProvider);
+      while (mounted) {
+        final picked = await picker.pickImage(source: source, imageQuality: 85);
+        if (picked == null || !mounted) return;
 
-    final service = ref.read(ocrServiceProvider);
+        final saved = await service.saveImage(File(picked.path));
+        var handedOff = false;
+        try {
+          final lowQuality = await service.isLowQuality(saved.path);
+          if (!mounted) return;
+          if (lowQuality && (await _showLowQualityDialog() ?? false)) continue;
+          if (!mounted) return;
 
-    // Save to app documents dir first
-    final savedPath = await service.saveImage(File(picked.path));
-
-    // Spec 2.5 — low quality check
-    final lowQuality = await service.isLowQuality(savedPath);
-    if (lowQuality && mounted) {
-      final retry = await _showLowQualityDialog();
-      if (retry ?? false) {
-        await _captureFromSource(source);
-        return;
+          setState(() => _isProcessing = true);
+          final result = await service.processImage(
+            saved.path,
+            mimeType: saved.mimeType,
+            originalFileName: picked.name,
+            onTimeout: _shouldWaitForExtraction,
+          );
+          handedOff = _returnReceipt(result);
+          return;
+        } finally {
+          if (!handedOff) await ReceiptStorageHelper.deleteCopy(saved.path);
+        }
       }
-      // User chose "Usar assim mesmo" — continue with current image
+    } on Exception {
+      _showError('Não foi possível abrir esta imagem.');
+    } finally {
+      _endSelection();
     }
-
-    await _runOcr(savedPath, service);
   }
 
-  Future<void> _runOcr(String imagePath, OcrService service) async {
-    if (!mounted) return;
-    setState(() {
-      _isProcessing = true;
-    });
-
-    // Spec 2.7 — timeout dialog after 15s
-    _timeoutTimer = Timer(const Duration(seconds: 15), () {
-      if (mounted && _isProcessing) {
-        _showTimeoutDialog(imagePath, service);
-      }
-    });
-
+  Future<void> _pickPdf() async {
+    if (_handlingSelection) return;
+    _handlingSelection = true;
     try {
-      final result = await service.processImage(imagePath);
-      _timeoutTimer?.cancel();
-      if (mounted) context.pop<OcrResult>(result);
-    } on TimeoutException {
-      // Handled by the timeout timer callback
-    } on Exception catch (e) {
-      debugPrint('OCR error: $e');
-      _timeoutTimer?.cancel();
-      if (mounted) {
-        context.pop<OcrResult>(
-          OcrResult(status: OcrStatus.failure, imagePath: imagePath),
-        );
+      final selection = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      if (!mounted || selection == null) return;
+      final file = selection.files.single;
+      final path = file.path;
+      if (path == null) throw const PdfImportException(PdfImportError.corrupt);
+      final service = ref.read(pdfReceiptServiceProvider);
+
+      setState(() => _isProcessing = true);
+      final result = await service.importFile(
+        path,
+        originalFileName: file.name,
+        onTimeout: _shouldWaitForExtraction,
+      );
+      if (!_returnReceipt(result)) {
+        await ReceiptStorageHelper.deleteCopy(result.imagePath);
       }
+    } on PdfImportException catch (error) {
+      _showError(error.message);
+    } on Exception {
+      _showError(const PdfImportException(PdfImportError.corrupt).message);
     } finally {
-      if (mounted) setState(() => _isProcessing = false);
+      _endSelection();
+    }
+  }
+
+  Future<bool> _shouldWaitForExtraction() async =>
+      mounted && await showReceiptTimeoutDialog(context);
+
+  bool _returnReceipt(OcrResult result) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    context.pop<OcrResult>(result);
+    return true;
+  }
+
+  void _showError(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
+
+  void _endSelection() {
+    _handlingSelection = false;
+    if (mounted && _isProcessing) {
+      setState(() => _isProcessing = false);
     }
   }
 
@@ -100,41 +135,6 @@ class _CameraCaptureScreenState extends ConsumerState<CameraCaptureScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _showTimeoutDialog(
-    String imagePath,
-    OcrService service,
-  ) async {
-    if (!mounted) return;
-    final choice = await showDialog<_TimeoutChoice>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Processamento demorou mais que o esperado'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(_TimeoutChoice.wait),
-            child: const Text('Aguardar'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_TimeoutChoice.fillManually),
-            child: const Text('Preencher manualmente'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-
-    if (choice == _TimeoutChoice.fillManually) {
-      setState(() => _isProcessing = false);
-      context.pop<OcrResult>(
-        OcrResult(status: OcrStatus.failure, imagePath: imagePath),
-      );
-    }
-    // If "Aguardar", keep waiting — the OCR future will eventually resolve
   }
 
   @override
@@ -167,49 +167,56 @@ class _CameraCaptureScreenState extends ConsumerState<CameraCaptureScreen> {
   }
 
   Widget _buildCapture() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Framing overlay guide
-        Center(
-          child: Container(
-            width: 280,
-            height: 380,
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white54, width: 2),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Center(
-              child: Text(
-                'Enquadre a nota fiscal',
-                style: TextStyle(color: Colors.white54),
-                textAlign: TextAlign.center,
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          children: [
+            // Framing overlay guide
+            Center(
+              child: Container(
+                width: 280,
+                height: 300,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.white54, width: 2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Center(
+                  child: Text(
+                    'Enquadre a nota fiscal',
+                    style: TextStyle(color: Colors.white54),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 40),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _CaptureButton(
-              icon: Icons.camera_alt,
-              label: 'Fotografar',
-              onTap: () => _captureFromSource(ImageSource.camera),
-            ),
-            _CaptureButton(
-              icon: Icons.photo_library_outlined,
-              label: 'Usar foto existente',
-              onTap: () => _captureFromSource(ImageSource.gallery),
+            const SizedBox(height: 40),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                _CaptureButton(
+                  icon: Icons.camera_alt,
+                  label: 'Fotografar',
+                  onTap: () => _captureFromSource(ImageSource.camera),
+                ),
+                _CaptureButton(
+                  icon: Icons.photo_library_outlined,
+                  label: 'Usar foto existente',
+                  onTap: () => _captureFromSource(ImageSource.gallery),
+                ),
+                _CaptureButton(
+                  icon: Icons.picture_as_pdf_outlined,
+                  label: 'Importar PDF',
+                  onTap: _pickPdf,
+                ),
+              ],
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
-
-enum _TimeoutChoice { wait, fillManually }
 
 class _CaptureButton extends StatelessWidget {
   const _CaptureButton({

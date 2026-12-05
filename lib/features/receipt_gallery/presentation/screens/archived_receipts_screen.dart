@@ -4,10 +4,10 @@ import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:deduzai/features/receipt_gallery/presentation/providers/receipt_viewer_provider.dart';
+import 'package:deduzai/features/receipt_gallery/presentation/receipt_file_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 class ArchivedReceiptsScreen extends ConsumerWidget {
   const ArchivedReceiptsScreen({super.key});
@@ -54,22 +54,24 @@ class ArchivedReceiptsScreen extends ConsumerWidget {
 
               return Card(
                 child: ListTile(
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.file(
-                      File(receipt.localPath),
-                      width: 56,
-                      height: 56,
-                      cacheWidth: 112,
-                      cacheHeight: 112,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
-                  ),
+                  leading: isPdfReceipt(receipt)
+                      ? const _PdfBadge()
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Image.file(
+                            File(receipt.localPath),
+                            width: 56,
+                            height: 56,
+                            cacheWidth: 112,
+                            cacheHeight: 112,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox(
+                              width: 56,
+                              height: 56,
+                              child: Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
                   title: Text(
                     description,
                     style: AppTextStyles.titleMedium,
@@ -80,30 +82,46 @@ class ArchivedReceiptsScreen extends ConsumerWidget {
                   trailing: IconButton(
                     icon: const Icon(Icons.share_outlined),
                     tooltip: 'Compartilhar',
-                    onPressed: () async {
-                      try {
-                        await SharePlus.instance.share(
-                          ShareParams(
-                            files: [XFile(receipt.localPath)],
-                            subject: 'Comprovante de gasto — DeduzAí',
-                          ),
-                        );
-                      } on Exception catch (_) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Arquivo não encontrado.'),
-                            ),
-                          );
-                        }
-                      }
-                    },
+                    onPressed: () => shareReceiptFile(context, receipt),
                   ),
                 ),
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _PdfBadge extends StatelessWidget {
+  const _PdfBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.picture_as_pdf_outlined,
+            color: colors.onSecondaryContainer,
+          ),
+          Text(
+            'PDF',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onSecondaryContainer,
+            ),
+          ),
+        ],
       ),
     );
   }

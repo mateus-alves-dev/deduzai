@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/domain/models/category.dart';
+import 'package:deduzai/core/domain/models/expense_origem.dart';
+import 'package:deduzai/core/domain/models/ocr_result.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,87 @@ void main() {
 
   tearDown(() async {
     await db.close();
+  });
+
+  group('PDF receipts', () {
+    late Directory directory;
+    late File pdf;
+    const bytes = [37, 80, 68, 70, 45, 49, 46, 55];
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('expense_receipt_');
+      addTearDown(() => directory.delete(recursive: true));
+      pdf = await File('${directory.path}/receipt.pdf').writeAsBytes(bytes);
+    });
+
+    test(
+      'createExpense persists the imported expense and its original',
+      () async {
+        await service.createExpense(
+          date: DateTime(2025, 5, 10),
+          category: DeductionCategory.saude,
+          amountInCents: 25000,
+          description: 'Consulta',
+          origem: ExpenseOrigem.importado,
+          imagePath: pdf.path,
+          mimeType: 'application/pdf',
+          ocrStatus: OcrStatus.partial,
+        );
+
+        final expense = (await db.expenseDao.getAll()).single;
+        final receipt =
+            (await db.receiptDao.watchByExpenseId(expense.id).first).single;
+        expect(expense.origem, ExpenseOrigem.importado.value);
+        expect(receipt.mimeType, 'application/pdf');
+        expect(receipt.tamanhoBytes, bytes.length);
+        expect(receipt.ocrStatus, OcrStatus.partial.name);
+        expect(await File(receipt.localPath).readAsBytes(), bytes);
+      },
+    );
+
+    test(
+      'attachReceipt persists the PDF and keeps the existing origin',
+      () async {
+        await service.createExpense(
+          date: DateTime(2025, 5, 10),
+          category: DeductionCategory.saude,
+          amountInCents: 25000,
+          description: 'Consulta',
+        );
+        final expense = (await db.expenseDao.getAll()).single;
+        await service.attachReceipt(
+          expenseId: expense.id,
+          imagePath: pdf.path,
+          mimeType: 'application/pdf',
+          ocrStatus: OcrStatus.failure,
+        );
+
+        final receipt =
+            (await db.receiptDao.watchByExpenseId(expense.id).first).single;
+        expect(receipt.mimeType, 'application/pdf');
+        expect(receipt.tamanhoBytes, bytes.length);
+        expect(receipt.ocrStatus, OcrStatus.failure.name);
+        expect(
+          (await db.expenseDao.getAll()).single.origem,
+          ExpenseOrigem.manual.value,
+        );
+      },
+    );
+
+    test('a failed receipt insert leaves no partial expense', () async {
+      await expectLater(
+        service.createExpense(
+          date: DateTime(2025, 5, 10),
+          category: DeductionCategory.saude,
+          amountInCents: 25000,
+          description: 'Consulta',
+          imagePath: '${directory.path}/missing.pdf',
+          mimeType: 'application/pdf',
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await db.expenseDao.getAll(), isEmpty);
+    });
   });
 
   group('ExpenseService dependent linking', () {

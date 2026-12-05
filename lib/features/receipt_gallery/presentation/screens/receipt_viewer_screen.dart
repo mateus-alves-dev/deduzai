@@ -1,20 +1,21 @@
 import 'dart:io';
 
 import 'package:deduzai/core/database/app_database.dart';
-import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
 import 'package:deduzai/features/receipt_gallery/presentation/providers/receipt_viewer_provider.dart';
+import 'package:deduzai/features/receipt_gallery/presentation/receipt_file_actions.dart';
+import 'package:deduzai/features/receipt_gallery/presentation/widgets/pdf_receipt_preview.dart';
 import 'package:deduzai/features/receipt_gallery/presentation/widgets/receipt_metadata_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 class ReceiptViewerScreen extends ConsumerStatefulWidget {
   const ReceiptViewerScreen({required this.expenseId, super.key});
@@ -34,26 +35,44 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
     setState(() => _isAttaching = true);
     try {
       final result = await context.push<OcrResult>('/camera');
-      if (result == null || !mounted) return;
+      if (result == null) return;
 
-      await ref
-          .read(expenseServiceProvider)
-          .attachReceipt(
-            expenseId: widget.expenseId,
-            imagePath: result.imagePath,
-            ocrStatus: result.status,
+      var attached = false;
+      try {
+        if (!mounted) return;
+        await ref
+            .read(expenseServiceProvider)
+            .attachReceipt(
+              expenseId: widget.expenseId,
+              imagePath: result.imagePath,
+              mimeType: result.mimeType,
+              ocrStatus: result.status,
+            );
+        attached = true;
+      } on Exception {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Não foi possível anexar o comprovante.'),
+            ),
           );
+        }
+        return;
+      } finally {
+        if (!attached) await ReceiptStorageHelper.deleteCopy(result.imagePath);
+      }
 
       if (!mounted) return;
 
       // Check for valor mismatch (Spec 4.3)
       if (result.valor != null) {
-        final expense = await ref
-            .read(expenseDaoProvider)
-            .watchById(widget.expenseId)
-            .first;
-        if (expense != null && result.valor != expense.amountInCents) {
-          _showValorMismatchDialog(result.valor!, expense);
+        final expense = await ref.read(
+          receiptViewerExpenseProvider(widget.expenseId).future,
+        );
+        if (mounted &&
+            expense != null &&
+            result.valor != expense.amountInCents) {
+          await _showValorMismatchDialog(result.valor!, expense);
         }
       }
     } finally {
@@ -61,26 +80,9 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
     }
   }
 
-  Future<void> _shareReceipt(String path) async {
-    try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(path)],
-          subject: 'Comprovante de gasto — DeduzAí',
-        ),
-      );
-    } on Exception catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Arquivo não encontrado.')),
-        );
-      }
-    }
-  }
-
-  void _showValorMismatchDialog(int ocrValor, Expense expense) {
+  Future<void> _showValorMismatchDialog(int ocrValor, Expense expense) {
     final fmt = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
-    showDialog<void>(
+    return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Valor diferente'),
@@ -107,6 +109,7 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
                     description: expense.description,
                     beneficiario: expense.beneficiario,
                     cnpj: expense.cnpj,
+                    dependentId: expense.dependentId,
                   );
             },
             child: const Text('Atualizar valor'),
@@ -135,10 +138,8 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: 'Compartilhar',
-              onPressed: () {
-                final path = receiptsAsync.value!.first.localPath;
-                _shareReceipt(path);
-              },
+              onPressed: () =>
+                  shareReceiptFile(context, receiptsAsync.value!.first),
             ),
         ],
       ),
@@ -173,7 +174,7 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Adicione uma foto da nota fiscal.',
+              'Adicione uma foto ou PDF da nota fiscal.',
               style: AppTextStyles.bodyMedium,
               textAlign: TextAlign.center,
             ),
@@ -206,17 +207,22 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
     return Column(
       children: [
         Expanded(
-          child: InteractiveViewer(
-            minScale: 0.5,
-            maxScale: 5,
-            child: Image.file(
-              File(receipt.localPath),
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Center(
-                child: Icon(Icons.broken_image_outlined, size: 64),
-              ),
-            ),
-          ),
+          child: isPdfReceipt(receipt)
+              ? PdfReceiptPreview(
+                  key: ValueKey(receipt.localPath),
+                  path: receipt.localPath,
+                )
+              : InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 5,
+                  child: Image.file(
+                    File(receipt.localPath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Icon(Icons.broken_image_outlined, size: 64),
+                    ),
+                  ),
+                ),
         ),
         expenseAsync
                 .whenData(
@@ -234,7 +240,7 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
               vertical: AppSpacing.sm,
             ),
             child: TextButton.icon(
-              onPressed: () => _shareReceipt(receipt.localPath),
+              onPressed: () => shareReceiptFile(context, receipt),
               icon: const Icon(Icons.share_outlined),
               label: const Text('Compartilhar'),
             ),

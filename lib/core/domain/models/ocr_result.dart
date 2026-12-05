@@ -3,7 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'ocr_result.freezed.dart';
 
 enum OcrStatus {
-  /// At least one key field extracted (valor or cnpj).
+  /// The extraction found the expected fields for this receipt format.
   success,
 
   /// Some fields extracted but not all key fields.
@@ -18,8 +18,12 @@ abstract class OcrResult with _$OcrResult {
   const factory OcrResult({
     required OcrStatus status,
 
-    /// Path to the (possibly compressed) image saved on disk.
+    /// Path to the receipt saved on disk.
     required String imagePath,
+
+    @Default('image/jpeg') String mimeType,
+    String? originalFileName,
+    @Default(false) bool fromImport,
 
     /// Extracted amount in centavos.
     int? valor,
@@ -33,4 +37,8 @@ abstract class OcrResult with _$OcrResult {
     /// Extracted issuer name / beneficiário.
     String? beneficiario,
   }) = _OcrResult;
+
+  const OcrResult._();
+
+  bool get isPdf => mimeType == 'application/pdf';
 }

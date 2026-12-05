@@ -1,4 +1,5 @@
 import 'package:deduzai/app/app_shell.dart';
+import 'package:deduzai/core/domain/models/ocr_result.dart';
 import 'package:deduzai/features/annual_summary/presentation/screens/annual_summary_screen.dart';
 import 'package:deduzai/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:deduzai/features/expense_entry/presentation/screens/camera_capture_screen.dart';
@@ -60,7 +61,9 @@ GoRouter createRouter({required String initialLocation}) {
               GoRoute(
                 path: 'new',
                 parentNavigatorKey: rootNavigatorKey,
-                builder: (context, state) => const ExpenseFormScreen(),
+                builder: (context, state) => ExpenseFormScreen(
+                  initialOcrResult: state.extra as OcrResult?,
+                ),
               ),
               GoRoute(
                 path: ':id',

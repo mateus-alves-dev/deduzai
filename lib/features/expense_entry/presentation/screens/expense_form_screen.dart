@@ -6,6 +6,7 @@ import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/expense_origem.dart';
 import 'package:deduzai/core/domain/models/ocr_result.dart';
 import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
+import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
@@ -26,9 +27,10 @@ extension on String {
 }
 
 class ExpenseFormScreen extends ConsumerStatefulWidget {
-  const ExpenseFormScreen({super.key, this.expenseId});
+  const ExpenseFormScreen({super.key, this.expenseId, this.initialOcrResult});
 
   final String? expenseId;
+  final OcrResult? initialOcrResult;
 
   @override
   ConsumerState<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -47,6 +49,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   late db.Expense _existingExpense;
   bool _initialized = false;
   bool _isSaving = false;
+  bool _receiptSaved = false;
   bool _showCategoryError = false;
 
   // OCR state
@@ -79,16 +82,26 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     _dayController = TextEditingController(
       text: DateTime.now().day.toString(),
     );
+    final initial = widget.initialOcrResult;
+    if (widget.expenseId == null && initial != null) _applyOcrResult(initial);
   }
 
   @override
   void dispose() {
+    if (!_isSaving) _deleteUnsavedReceipt();
     _amountController.dispose();
     _descriptionController.dispose();
     _beneficiarioController.dispose();
     _dateDisplayController.dispose();
     _dayController.dispose();
     super.dispose();
+  }
+
+  void _deleteUnsavedReceipt() {
+    final result = _ocrResult;
+    if (!_receiptSaved && result != null) {
+      unawaited(ReceiptStorageHelper.deleteCopy(result.imagePath));
+    }
   }
 
   void _populateFromExpense(db.Expense expense) {
@@ -112,7 +125,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     if (cnpj == null || cnpj.isEmpty) return;
     final service = ref.read(cnpjCategorizationServiceProvider);
     final result = await service.lookup(cnpj);
-    if (!mounted) return;
+    if (!mounted || _cnpj != cnpj) return;
 
     setState(() {
       // Auto-fill category if suggestion exists
@@ -137,8 +150,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   }
 
   void _applyOcrResult(OcrResult result) {
+    if (_ocrResult?.imagePath != result.imagePath) _deleteUnsavedReceipt();
     setState(() {
       _ocrResult = result;
+      _receiptSaved = false;
       _ocrFilledFields.clear();
 
       if (result.valor != null) {
@@ -206,10 +221,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final standardStart = DateTime(now.year - 5);
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 5),
+      firstDate: _selectedDate.isBefore(standardStart)
+          ? _selectedDate
+          : standardStart,
       lastDate: now,
     );
     if (picked != null) {
@@ -222,9 +240,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   }
 
   Future<void> _openCamera() async {
+    if (_isSaving) return;
     final result = await context.push<OcrResult>('/camera');
-    if (result != null && mounted) {
+    if (result == null) return;
+    if (mounted) {
+      if (result.fromImport) FocusScope.of(context).unfocus();
       _applyOcrResult(result);
+    } else {
+      await ReceiptStorageHelper.deleteCopy(result.imagePath);
     }
   }
 
@@ -261,6 +284,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           .replaceAll('.', '')
           .replaceAll(',', '.');
       final amountInCents = (double.parse(rawAmount) * 100).round();
+      final receipt = _ocrResult;
 
       if (_isRecurring) {
         final hasDayField =
@@ -290,15 +314,22 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             .read(recurringExpenseDaoProvider)
             .getById(id);
         if (template != null) {
+          final imported = (receipt?.fromImport ?? false) ? receipt : null;
           await recurringService.registerOccurrence(
             template,
             forDate: _selectedDate,
+            importedReceipt: imported,
           );
+          _receiptSaved = imported != null;
         }
       } else {
         final service = ref.read(expenseServiceProvider);
-        final isOcr =
-            _ocrResult != null && _ocrResult!.status != OcrStatus.failure;
+        final origin = switch (receipt) {
+          OcrResult(fromImport: true) => ExpenseOrigem.importado,
+          OcrResult(status: OcrStatus.success || OcrStatus.partial) =>
+            ExpenseOrigem.ocr,
+          _ => ExpenseOrigem.manual,
+        };
 
         if (widget.expenseId == null) {
           await service.createExpense(
@@ -309,9 +340,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             beneficiario: _beneficiarioController.text.trim().nullIfEmpty,
             cnpj: _cnpj,
             dependentId: _selectedDependentId,
-            origem: isOcr ? ExpenseOrigem.ocr : ExpenseOrigem.manual,
-            imagePath: _ocrResult?.imagePath,
+            origem: origin,
+            imagePath: receipt?.imagePath,
+            mimeType: receipt?.mimeType ?? 'image/jpeg',
+            ocrStatus: receipt?.status,
           );
+          _receiptSaved = receipt != null;
         } else {
           await service.updateExpense(
             existing: _existingExpense,
@@ -327,7 +361,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       }
 
       // Persist the user's CNPJ→category preference (Spec 3.3).
-      if (_cnpj != null && _cnpj!.isNotEmpty) {
+      if (mounted && _cnpj != null && _cnpj!.isNotEmpty) {
         await ref
             .read(cnpjCategorizationServiceProvider)
             .savePreference(_cnpj!, _selectedCategory!);
@@ -345,7 +379,11 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         context.pop();
       }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      } else {
+        _deleteUnsavedReceipt();
+      }
     }
   }
 
@@ -437,6 +475,17 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     // OCR card (only for new expenses)
                     if (widget.expenseId == null) ...[
                       _buildOcrCard(theme),
+                      if (_ocrResult?.isPdf ?? false)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Chip(
+                            avatar: const Icon(Icons.picture_as_pdf_outlined),
+                            label: Text(
+                              _ocrResult!.originalFileName ?? 'PDF anexado',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
 
@@ -745,13 +794,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Fotografar nota fiscal',
+                      'Adicionar comprovante',
                       style: AppTextStyles.titleMedium.copyWith(
                         color: theme.colorScheme.onSecondaryContainer,
                       ),
                     ),
                     Text(
-                      'Preencha automaticamente com OCR',
+                      'Fotografe ou importe uma imagem ou PDF',
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: theme.colorScheme.onSecondaryContainer
                             .withValues(alpha: 0.7),
@@ -799,7 +848,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 child: TextFormField(
                   key: const Key('amountField'),
                   controller: _amountController,
-                  autofocus: widget.expenseId == null,
+                  autofocus:
+                      widget.expenseId == null &&
+                      widget.initialOcrResult == null,
                   style: AppTextStyles.headlineLarge.copyWith(
                     color: theme.colorScheme.primary,
                     fontFeatures: [const FontFeature.tabularFigures()],

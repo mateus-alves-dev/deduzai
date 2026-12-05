@@ -14,8 +14,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$OcrResult {
 
- OcrStatus get status;/// Path to the (possibly compressed) image saved on disk.
- String get imagePath;/// Extracted amount in centavos.
+ OcrStatus get status;/// Path to the receipt saved on disk.
+ String get imagePath; String get mimeType; String? get originalFileName; bool get fromImport;/// Extracted amount in centavos.
  int? get valor;/// Extracted expense date.
  DateTime? get data;/// Extracted CNPJ (digits only, 14 chars).
  String? get cnpj;/// Extracted issuer name / beneficiário.
@@ -30,16 +30,16 @@ $OcrResultCopyWith<OcrResult> get copyWith => _$OcrResultCopyWithImpl<OcrResult>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OcrResult&&(identical(other.status, status) || other.status == status)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.valor, valor) || other.valor == valor)&&(identical(other.data, data) || other.data == data)&&(identical(other.cnpj, cnpj) || other.cnpj == cnpj)&&(identical(other.beneficiario, beneficiario) || other.beneficiario == beneficiario));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OcrResult&&(identical(other.status, status) || other.status == status)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.mimeType, mimeType) || other.mimeType == mimeType)&&(identical(other.originalFileName, originalFileName) || other.originalFileName == originalFileName)&&(identical(other.fromImport, fromImport) || other.fromImport == fromImport)&&(identical(other.valor, valor) || other.valor == valor)&&(identical(other.data, data) || other.data == data)&&(identical(other.cnpj, cnpj) || other.cnpj == cnpj)&&(identical(other.beneficiario, beneficiario) || other.beneficiario == beneficiario));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,imagePath,valor,data,cnpj,beneficiario);
+int get hashCode => Object.hash(runtimeType,status,imagePath,mimeType,originalFileName,fromImport,valor,data,cnpj,beneficiario);
 
 @override
 String toString() {
-  return 'OcrResult(status: $status, imagePath: $imagePath, valor: $valor, data: $data, cnpj: $cnpj, beneficiario: $beneficiario)';
+  return 'OcrResult(status: $status, imagePath: $imagePath, mimeType: $mimeType, originalFileName: $originalFileName, fromImport: $fromImport, valor: $valor, data: $data, cnpj: $cnpj, beneficiario: $beneficiario)';
 }
 
 
@@ -50,7 +50,7 @@ abstract mixin class $OcrResultCopyWith<$Res>  {
   factory $OcrResultCopyWith(OcrResult value, $Res Function(OcrResult) _then) = _$OcrResultCopyWithImpl;
 @useResult
 $Res call({
- OcrStatus status, String imagePath, int? valor, DateTime? data, String? cnpj, String? beneficiario
+ OcrStatus status, String imagePath, String mimeType, String? originalFileName, bool fromImport, int? valor, DateTime? data, String? cnpj, String? beneficiario
 });
 
 
@@ -67,11 +67,14 @@ class _$OcrResultCopyWithImpl<$Res>
 
 /// Create a copy of OcrResult
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? imagePath = null,Object? valor = freezed,Object? data = freezed,Object? cnpj = freezed,Object? beneficiario = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? imagePath = null,Object? mimeType = null,Object? originalFileName = freezed,Object? fromImport = null,Object? valor = freezed,Object? data = freezed,Object? cnpj = freezed,Object? beneficiario = freezed,}) {
   return _then(_self.copyWith(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as OcrStatus,imagePath: null == imagePath ? _self.imagePath : imagePath // ignore: cast_nullable_to_non_nullable
-as String,valor: freezed == valor ? _self.valor : valor // ignore: cast_nullable_to_non_nullable
+as String,mimeType: null == mimeType ? _self.mimeType : mimeType // ignore: cast_nullable_to_non_nullable
+as String,originalFileName: freezed == originalFileName ? _self.originalFileName : originalFileName // ignore: cast_nullable_to_non_nullable
+as String?,fromImport: null == fromImport ? _self.fromImport : fromImport // ignore: cast_nullable_to_non_nullable
+as bool,valor: freezed == valor ? _self.valor : valor // ignore: cast_nullable_to_non_nullable
 as int?,data: freezed == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
 as DateTime?,cnpj: freezed == cnpj ? _self.cnpj : cnpj // ignore: cast_nullable_to_non_nullable
 as String?,beneficiario: freezed == beneficiario ? _self.beneficiario : beneficiario // ignore: cast_nullable_to_non_nullable
@@ -160,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( OcrStatus status,  String imagePath,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( OcrStatus status,  String imagePath,  String mimeType,  String? originalFileName,  bool fromImport,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OcrResult() when $default != null:
-return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
+return $default(_that.status,_that.imagePath,_that.mimeType,_that.originalFileName,_that.fromImport,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
   return orElse();
 
 }
@@ -181,10 +184,10 @@ return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( OcrStatus status,  String imagePath,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( OcrStatus status,  String imagePath,  String mimeType,  String? originalFileName,  bool fromImport,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)  $default,) {final _that = this;
 switch (_that) {
 case _OcrResult():
-return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
+return $default(_that.status,_that.imagePath,_that.mimeType,_that.originalFileName,_that.fromImport,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +204,10 @@ return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( OcrStatus status,  String imagePath,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( OcrStatus status,  String imagePath,  String mimeType,  String? originalFileName,  bool fromImport,  int? valor,  DateTime? data,  String? cnpj,  String? beneficiario)?  $default,) {final _that = this;
 switch (_that) {
 case _OcrResult() when $default != null:
-return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
+return $default(_that.status,_that.imagePath,_that.mimeType,_that.originalFileName,_that.fromImport,_that.valor,_that.data,_that.cnpj,_that.beneficiario);case _:
   return null;
 
 }
@@ -215,13 +218,16 @@ return $default(_that.status,_that.imagePath,_that.valor,_that.data,_that.cnpj,_
 /// @nodoc
 
 
-class _OcrResult implements OcrResult {
-  const _OcrResult({required this.status, required this.imagePath, this.valor, this.data, this.cnpj, this.beneficiario});
+class _OcrResult extends OcrResult {
+  const _OcrResult({required this.status, required this.imagePath, this.mimeType = 'image/jpeg', this.originalFileName, this.fromImport = false, this.valor, this.data, this.cnpj, this.beneficiario}): super._();
   
 
 @override final  OcrStatus status;
-/// Path to the (possibly compressed) image saved on disk.
+/// Path to the receipt saved on disk.
 @override final  String imagePath;
+@override@JsonKey() final  String mimeType;
+@override final  String? originalFileName;
+@override@JsonKey() final  bool fromImport;
 /// Extracted amount in centavos.
 @override final  int? valor;
 /// Extracted expense date.
@@ -241,16 +247,16 @@ _$OcrResultCopyWith<_OcrResult> get copyWith => __$OcrResultCopyWithImpl<_OcrRes
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OcrResult&&(identical(other.status, status) || other.status == status)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.valor, valor) || other.valor == valor)&&(identical(other.data, data) || other.data == data)&&(identical(other.cnpj, cnpj) || other.cnpj == cnpj)&&(identical(other.beneficiario, beneficiario) || other.beneficiario == beneficiario));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OcrResult&&(identical(other.status, status) || other.status == status)&&(identical(other.imagePath, imagePath) || other.imagePath == imagePath)&&(identical(other.mimeType, mimeType) || other.mimeType == mimeType)&&(identical(other.originalFileName, originalFileName) || other.originalFileName == originalFileName)&&(identical(other.fromImport, fromImport) || other.fromImport == fromImport)&&(identical(other.valor, valor) || other.valor == valor)&&(identical(other.data, data) || other.data == data)&&(identical(other.cnpj, cnpj) || other.cnpj == cnpj)&&(identical(other.beneficiario, beneficiario) || other.beneficiario == beneficiario));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,imagePath,valor,data,cnpj,beneficiario);
+int get hashCode => Object.hash(runtimeType,status,imagePath,mimeType,originalFileName,fromImport,valor,data,cnpj,beneficiario);
 
 @override
 String toString() {
-  return 'OcrResult(status: $status, imagePath: $imagePath, valor: $valor, data: $data, cnpj: $cnpj, beneficiario: $beneficiario)';
+  return 'OcrResult(status: $status, imagePath: $imagePath, mimeType: $mimeType, originalFileName: $originalFileName, fromImport: $fromImport, valor: $valor, data: $data, cnpj: $cnpj, beneficiario: $beneficiario)';
 }
 
 
@@ -261,7 +267,7 @@ abstract mixin class _$OcrResultCopyWith<$Res> implements $OcrResultCopyWith<$Re
   factory _$OcrResultCopyWith(_OcrResult value, $Res Function(_OcrResult) _then) = __$OcrResultCopyWithImpl;
 @override @useResult
 $Res call({
- OcrStatus status, String imagePath, int? valor, DateTime? data, String? cnpj, String? beneficiario
+ OcrStatus status, String imagePath, String mimeType, String? originalFileName, bool fromImport, int? valor, DateTime? data, String? cnpj, String? beneficiario
 });
 
 
@@ -278,11 +284,14 @@ class __$OcrResultCopyWithImpl<$Res>
 
 /// Create a copy of OcrResult
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? imagePath = null,Object? valor = freezed,Object? data = freezed,Object? cnpj = freezed,Object? beneficiario = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? imagePath = null,Object? mimeType = null,Object? originalFileName = freezed,Object? fromImport = null,Object? valor = freezed,Object? data = freezed,Object? cnpj = freezed,Object? beneficiario = freezed,}) {
   return _then(_OcrResult(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as OcrStatus,imagePath: null == imagePath ? _self.imagePath : imagePath // ignore: cast_nullable_to_non_nullable
-as String,valor: freezed == valor ? _self.valor : valor // ignore: cast_nullable_to_non_nullable
+as String,mimeType: null == mimeType ? _self.mimeType : mimeType // ignore: cast_nullable_to_non_nullable
+as String,originalFileName: freezed == originalFileName ? _self.originalFileName : originalFileName // ignore: cast_nullable_to_non_nullable
+as String?,fromImport: null == fromImport ? _self.fromImport : fromImport // ignore: cast_nullable_to_non_nullable
+as bool,valor: freezed == valor ? _self.valor : valor // ignore: cast_nullable_to_non_nullable
 as int?,data: freezed == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
 as DateTime?,cnpj: freezed == cnpj ? _self.cnpj : cnpj // ignore: cast_nullable_to_non_nullable
 as String?,beneficiario: freezed == beneficiario ? _self.beneficiario : beneficiario // ignore: cast_nullable_to_non_nullable
