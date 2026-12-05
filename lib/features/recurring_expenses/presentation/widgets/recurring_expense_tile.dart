@@ -4,10 +4,12 @@ import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
+import 'package:deduzai/features/dependents/presentation/widgets/dependent_badge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-class RecurringExpenseTile extends StatelessWidget {
+class RecurringExpenseTile extends ConsumerWidget {
   const RecurringExpenseTile({
     required this.template,
     required this.onTap,
@@ -18,7 +20,7 @@ class RecurringExpenseTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final category = DeductionCategory.values.byName(template.category);
     final color = colorForCategory(category);
     final amount = template.amountInCents / 100;
@@ -42,7 +44,12 @@ class RecurringExpenseTile extends StatelessWidget {
         child: IntrinsicHeight(
           child: Row(
             children: [
-              Container(width: 4, color: template.isActive ? color : theme.colorScheme.outlineVariant),
+              Container(
+                width: 4,
+                color: template.isActive
+                    ? color
+                    : theme.colorScheme.outlineVariant,
+              ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -61,7 +68,9 @@ class RecurringExpenseTile extends StatelessWidget {
                               style: AppTextStyles.titleMedium,
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            Row(
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
                               children: [
                                 // Category pill
                                 Container(
@@ -80,7 +89,6 @@ class RecurringExpenseTile extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: AppSpacing.xs),
                                 // Frequency pill
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -94,10 +102,16 @@ class RecurringExpenseTile extends StatelessWidget {
                                   child: Text(
                                     frequency.label,
                                     style: AppTextStyles.labelMedium.copyWith(
-                                      color: theme.colorScheme.onSecondaryContainer,
+                                      color: theme
+                                          .colorScheme
+                                          .onSecondaryContainer,
                                     ),
                                   ),
                                 ),
+                                if (template.dependentId != null)
+                                  DependentBadge(
+                                    dependentId: template.dependentId!,
+                                  ),
                               ],
                             ),
                             const SizedBox(height: AppSpacing.xs),

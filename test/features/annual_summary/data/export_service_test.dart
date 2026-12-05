@@ -39,6 +39,7 @@ void main() {
     String? beneficiario,
     String? cnpj,
     String? receiptPath,
+    String? dependentId,
   }) {
     return Expense(
       id: id,
@@ -48,11 +49,25 @@ void main() {
       description: description,
       beneficiario: beneficiario,
       cnpj: cnpj,
+      dependentId: dependentId,
       receiptPath: receiptPath,
       origem: 'MANUAL',
       createdAt: date,
     );
   }
+
+  Dependent makeDependent({
+    required String id,
+    required String name,
+    DateTime? deletedAt,
+  }) => Dependent(
+    id: id,
+    name: name,
+    relationship: 'FILHO',
+    birthDate: DateTime(2016, 4, 10),
+    createdAt: DateTime(2025),
+    deletedAt: deletedAt,
+  );
 
   group('ExportService PDF generation', () {
     final fixedNow = DateTime(2025, 3, 20, 10, 30);
@@ -143,13 +158,89 @@ void main() {
       expect(bytes, isNotEmpty);
       expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
     });
+
+    test(
+      'buildPdfBytes renders PESSOA column and per-person education breakdown '
+      'for Titular, active, and soft-deleted dependents',
+      () async {
+        final activeDep = makeDependent(id: 'dep-a', name: 'Lucas');
+        final deletedDep = makeDependent(
+          id: 'dep-old',
+          name: 'Sofia',
+          deletedAt: DateTime(2025, 10),
+        );
+        final dependentsById = {
+          activeDep.id: activeDep,
+          deletedDep.id: deletedDep,
+        };
+
+        final expenses = [
+          makeExpense(
+            id: 'e1',
+            date: DateTime(2025, 2, 10),
+            category: 'educacao',
+            amountInCents: 600000,
+            description: 'MBA Titular',
+          ),
+          makeExpense(
+            id: 'e2',
+            date: DateTime(2025, 3, 15),
+            category: 'educacao',
+            amountInCents: 200000,
+            description: 'Escola Lucas',
+            dependentId: activeDep.id,
+          ),
+          makeExpense(
+            id: 'e3',
+            date: DateTime(2025, 4, 20),
+            category: 'educacao',
+            amountInCents: 150000,
+            description: 'Curso Sofia',
+            dependentId: deletedDep.id,
+          ),
+        ];
+
+        final summary = summaryService.computeSync(
+          expenses,
+          2025,
+          dependentCount: 1,
+          dependentsById: dependentsById,
+        );
+        final edu = summary.categories.firstWhere(
+          (c) => c.category == DeductionCategory.educacao,
+        );
+        expect(edu.personBreakdowns, hasLength(3));
+
+        final bytes = await service.buildPdfBytes(
+          summary,
+          expenses,
+          fixedNow,
+          fontBundle,
+          dependentsById: dependentsById,
+        );
+
+        expect(bytes, isNotEmpty);
+        expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
+      },
+    );
   });
 
   group('ExportService CSV generation', () {
     test(
-      'buildCsvContent includes UTF-8 BOM, headers, formatting, '
-      'receipt flags, null fields, and CSV escaping',
+      'buildCsvContent includes UTF-8 BOM, headers with dependente column, '
+      'formatting, receipt flags, null fields, and CSV escaping',
       () {
+        final activeDep = makeDependent(id: 'dep-a', name: 'Lucas');
+        final deletedDep = makeDependent(
+          id: 'dep-old',
+          name: 'Sofia',
+          deletedAt: DateTime(2025, 10),
+        );
+        final dependentsById = {
+          activeDep.id: activeDep,
+          deletedDep.id: deletedDep,
+        };
+
         final expenses = [
           makeExpense(
             id: 'e1',
@@ -167,6 +258,7 @@ void main() {
             category: 'educacao',
             amountInCents: 100000,
             description: 'Mensalidade escolar',
+            dependentId: activeDep.id,
           ),
           makeExpense(
             id: 'e3',
@@ -174,25 +266,39 @@ void main() {
             category: 'unknown_cat',
             amountInCents: 50,
             description: 'Fallback',
+            dependentId: deletedDep.id,
+          ),
+          makeExpense(
+            id: 'e4',
+            date: DateTime(2025, 10),
+            category: 'saude',
+            amountInCents: 8000,
+            description: 'Exame órfão',
+            dependentId: 'dep-missing',
           ),
         ];
 
-        final content = service.buildCsvContent(expenses);
+        final content = service.buildCsvContent(
+          expenses,
+          dependentsById: dependentsById,
+        );
 
         expect(content.startsWith('\uFEFF'), isTrue);
 
         final withoutBom = content.substring(1);
         final lines = LineSplitter.split(withoutBom).toList();
-        expect(lines, hasLength(4));
+        expect(lines, hasLength(5));
         expect(
           lines[0],
-          'data,categoria,beneficiario,cnpj,valor,descricao,tem_comprovante',
+          'data,categoria,dependente,beneficiario,cnpj,valor,descricao,'
+          'tem_comprovante',
         );
         expect(
           lines[1],
           const [
             '2025-02-10',
             'Saúde',
+            'Titular',
             'Clínica Vida',
             '12345678000190',
             '123.45',
@@ -202,11 +308,15 @@ void main() {
         );
         expect(
           lines[2],
-          '2025-08-05,Educação,,,1000.00,Mensalidade escolar,nao',
+          '2025-08-05,Educação,Lucas,,,1000.00,Mensalidade escolar,nao',
         );
         expect(
           lines[3],
-          '2025-09-01,Saúde,,,0.50,Fallback,nao',
+          '2025-09-01,Saúde,Sofia,,,0.50,Fallback,nao',
+        );
+        expect(
+          lines[4],
+          '2025-10-01,Saúde,Dependente removido,,,80.00,Exame órfão,nao',
         );
       },
     );

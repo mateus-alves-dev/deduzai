@@ -100,5 +100,33 @@ void main() {
       expect(await db.dependentsDao.getActiveCount(), 1);
       expect(await db.dependentsDao.watchActiveCount().first, 1);
     });
+
+    test(
+      'getAllIncludingDeleted and watchAllIncludingDeleted retain soft-deleted '
+      'dependents ordered by name asc',
+      () async {
+        await db.dependentsDao.insertDependent(
+          makeDependent(id: 'd2', name: 'Carlos'),
+        );
+        await db.dependentsDao.insertDependent(
+          makeDependent(id: 'd1', name: 'Ana'),
+        );
+        await db.dependentsDao.insertDependent(
+          makeDependent(id: 'd3', name: 'Bruno'),
+        );
+
+        await db.dependentsDao.softDelete('d1');
+
+        final allInc = await db.dependentsDao.getAllIncludingDeleted();
+        expect(allInc.map((d) => d.name), ['Ana', 'Bruno', 'Carlos']);
+        expect(allInc.first.deletedAt, isNotNull);
+        expect(allInc[1].deletedAt, isNull);
+
+        final watchedInc =
+            await db.dependentsDao.watchAllIncludingDeleted().first;
+        expect(watchedInc.map((d) => d.id), ['d1', 'd3', 'd2']);
+        expect(watchedInc.map((d) => d.name), ['Ana', 'Bruno', 'Carlos']);
+      },
+    );
   });
 }

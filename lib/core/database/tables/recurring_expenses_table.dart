@@ -11,6 +11,7 @@ class RecurringExpenses extends Table {
   DateTimeColumn get nextDueDate => dateTime()();
   TextColumn get beneficiario => text().nullable()();
   TextColumn get cnpj => text().nullable()();
+  TextColumn get dependentId => text().nullable()();
   BoolColumn get isActive =>
       boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime()();

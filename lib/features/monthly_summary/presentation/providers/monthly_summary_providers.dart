@@ -1,7 +1,7 @@
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/features/monthly_summary/domain/monthly_summary_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod/src/providers/future_provider.dart';
+import 'package:flutter_riverpod/misc.dart';
 
 typedef MonthPeriod = ({int year, int month});
 
@@ -17,6 +17,7 @@ class SelectedMonthNotifier extends Notifier<MonthPeriod> {
     return (year: now.year, month: now.month);
   }
 
+  // ignore: use_setters_to_change_properties -- Riverpod Notifier pattern
   void select(MonthPeriod period) => state = period;
 }
 
@@ -24,6 +25,7 @@ final FutureProviderFamily<MonthlySummary, MonthPeriod> monthlySummaryProvider =
     FutureProvider.autoDispose.family<MonthlySummary, MonthPeriod>(
       (ref, period) async {
         final dao = ref.watch(expenseDaoProvider);
+        final dependentsDao = ref.watch(dependentsDaoProvider);
 
         final monthExpenses = await dao.getByMonth(period.year, period.month);
 
@@ -37,6 +39,9 @@ final FutureProviderFamily<MonthlySummary, MonthPeriod> monthlySummaryProvider =
           period.month,
         );
 
+        final allDependents = await dependentsDao.getAllIncludingDeleted();
+        final dependentsById = {for (final d in allDependents) d.id: d};
+
         return ref
             .read(monthlySummaryServiceProvider)
             .computeMonthly(
@@ -45,6 +50,7 @@ final FutureProviderFamily<MonthlySummary, MonthPeriod> monthlySummaryProvider =
               yearToDateExpenses: ytdExpenses,
               year: period.year,
               month: period.month,
+              dependentsById: dependentsById,
             );
       },
     );

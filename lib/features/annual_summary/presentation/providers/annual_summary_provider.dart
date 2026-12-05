@@ -3,6 +3,7 @@ import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/features/annual_summary/domain/annual_summary_service.dart';
 import 'package:deduzai/features/annual_summary/presentation/providers/gross_income_provider.dart';
+import 'package:deduzai/features/dependents/presentation/providers/dependent_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
@@ -34,6 +35,8 @@ final StreamProviderFamily<AnnualSummary, int> annualSummaryProvider =
       final service = ref.watch(annualSummaryServiceProvider);
       final depCount = ref.watch(dependentCountProvider).value ?? 0;
       final grossIncome = ref.watch(grossAnnualIncomeProvider(year)).value;
+      final dependentsById =
+          ref.watch(allDependentsMapProvider).value ?? const {};
 
       return ref
           .watch(expenseDaoProvider)
@@ -44,6 +47,7 @@ final StreamProviderFamily<AnnualSummary, int> annualSummaryProvider =
               year,
               dependentCount: depCount,
               grossIncomeInCents: grossIncome,
+              dependentsById: dependentsById,
             ),
           );
     });

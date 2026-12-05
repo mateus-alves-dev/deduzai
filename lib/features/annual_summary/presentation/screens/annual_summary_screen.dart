@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:deduzai/core/database/providers/database_providers.dart';
@@ -51,12 +52,14 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
   }
 
   void _recordSummaryAccess(int year) {
-    ref
-        .read(appSettingsDaoProvider)
-        .setValue(
-          AppSettingsKeys.summaryLastAccessedYear,
-          year.toString(),
-        );
+    unawaited(
+      ref
+          .read(appSettingsDaoProvider)
+          .setValue(
+            AppSettingsKeys.summaryLastAccessedYear,
+            year.toString(),
+          ),
+    );
   }
 
   static final _currency = NumberFormat.currency(
@@ -139,8 +142,16 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
     setState(() => _exportingPdf = true);
     try {
       final expenses = await ref.read(expensesForYearProvider(year).future);
+      final allDependents = await ref
+          .read(dependentsDaoProvider)
+          .getAllIncludingDeleted();
+      final dependentsById = {for (final d in allDependents) d.id: d};
       final service = ref.read(exportServiceProvider);
-      final file = await service.generatePdf(summary, expenses);
+      final file = await service.generatePdf(
+        summary,
+        expenses,
+        dependentsById: dependentsById,
+      );
       await _share(file, 'application/pdf');
     } on Exception catch (e) {
       if (mounted) {
@@ -157,8 +168,16 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
     setState(() => _exportingCsv = true);
     try {
       final expenses = await ref.read(expensesForYearProvider(year).future);
+      final allDependents = await ref
+          .read(dependentsDaoProvider)
+          .getAllIncludingDeleted();
+      final dependentsById = {for (final d in allDependents) d.id: d};
       final service = ref.read(exportServiceProvider);
-      final file = await service.generateCsv(expenses, year);
+      final file = await service.generateCsv(
+        expenses,
+        year,
+        dependentsById: dependentsById,
+      );
       await _share(file, 'text/csv');
     } on Exception catch (e) {
       if (mounted) {

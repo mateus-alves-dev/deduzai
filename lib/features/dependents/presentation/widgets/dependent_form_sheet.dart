@@ -1,4 +1,5 @@
 import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/relationship.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/features/dependents/domain/dependent_service.dart';
@@ -106,13 +107,26 @@ class _DependentFormSheetState extends ConsumerState<DependentFormSheet> {
   }
 
   Future<void> _confirmDelete() async {
+    final dependent = widget.dependent!;
+    final linkedCount = await ref
+        .read(expenseDaoProvider)
+        .countByDependentId(dependent.id);
+    if (!mounted) return;
+
+    final linkedWarning = linkedCount > 0
+        ? '\n\nEste dependente possui $linkedCount '
+            '${linkedCount == 1 ? 'gasto vinculado' : 'gastos vinculados'}. '
+            'Os gastos históricos serão preservados no resumo de anos '
+            'anteriores.'
+        : '';
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Remover dependente?'),
         content: Text(
-          'O dependente "${widget.dependent!.name}" será removido '
-          'e não contará mais na simulação.',
+          'O dependente "${dependent.name}" será removido '
+          'e não contará mais na simulação.$linkedWarning',
         ),
         actions: [
           TextButton(
@@ -126,8 +140,8 @@ class _DependentFormSheetState extends ConsumerState<DependentFormSheet> {
         ],
       ),
     );
-    if (confirm == true) {
-      await ref.read(dependentServiceProvider).softDelete(widget.dependent!.id);
+    if (confirm ?? false) {
+      await ref.read(dependentServiceProvider).softDelete(dependent.id);
       if (mounted) Navigator.of(context).pop();
     }
   }

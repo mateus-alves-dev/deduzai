@@ -47,7 +47,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -100,8 +100,26 @@ class AppDatabase extends _$AppDatabase {
       if (from < 11) {
         await m.createTable(dependents);
       }
+      if (from < 12) {
+        if (!await _hasColumn('expenses', 'dependent_id')) {
+          await m.addColumn(expenses, expenses.dependentId);
+        }
+        if (from >= 8 &&
+            !await _hasColumn('recurring_expenses', 'dependent_id')) {
+          await m.addColumn(recurringExpenses, recurringExpenses.dependentId);
+        }
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_expenses_dependent_id '
+          'ON expenses(dependent_id)',
+        );
+      }
     },
   );
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((r) => r.read<String>('name') == column);
+  }
 
   static QueryExecutor _openConnection() {
     return LazyDatabase(() async {

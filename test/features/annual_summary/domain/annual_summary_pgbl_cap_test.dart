@@ -159,15 +159,17 @@ void main() {
       expect(pgbl.deductibleInCents, 1200000);
       expect(pgbl.surplusInCents, 300000);
 
-      // Education with 1 dependent: cap = 356150 * 2 = 712300 -> 400000 fits.
+      // Education is capped per person: single Titular expense of R$ 4.000,00
+      // is capped at R$ 3.561,50 (356150) with surplus 43850 even with 1
+      // dependent who has no education expenses.
       final edu = result.categories.firstWhere(
         (c) => c.category == DeductionCategory.educacao,
       );
-      expect(edu.deductibleInCents, 400000);
-      expect(edu.surplusInCents, isNull);
+      expect(edu.deductibleInCents, 356150);
+      expect(edu.surplusInCents, 400000 - 356150);
 
-      // Total deductible = 1200000 + 400000 + 227508 = 1827508
-      expect(result.totalDeductibleInCents, 1200000 + 400000 + 227508);
+      // Total deductible = 1200000 + 356150 + 227508 = 1783658
+      expect(result.totalDeductibleInCents, 1200000 + 356150 + 227508);
     });
   });
 }

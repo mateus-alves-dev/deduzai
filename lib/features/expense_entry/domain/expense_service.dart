@@ -33,6 +33,7 @@ class ExpenseService {
     required String description,
     String? beneficiario,
     String? cnpj,
+    String? dependentId,
     ExpenseOrigem origem = ExpenseOrigem.manual,
     String? imagePath,
   }) async {
@@ -49,6 +50,7 @@ class ExpenseService {
         origem: Value(origem.value),
         beneficiario: Value(beneficiario),
         cnpj: Value(cnpj),
+        dependentId: Value(dependentId),
         createdAt: now,
       ),
     );
@@ -82,6 +84,7 @@ class ExpenseService {
     required String description,
     String? beneficiario,
     String? cnpj,
+    String? dependentId,
   }) async {
     await _dao.updateExpense(
       db.ExpensesCompanion(
@@ -92,6 +95,7 @@ class ExpenseService {
         description: Value(description),
         beneficiario: Value(beneficiario),
         cnpj: Value(cnpj),
+        dependentId: Value(dependentId),
         receiptPath: Value(existing.receiptPath),
         origem: Value(existing.origem),
         createdAt: Value(existing.createdAt),

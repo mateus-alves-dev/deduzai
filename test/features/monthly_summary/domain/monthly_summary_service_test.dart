@@ -14,6 +14,7 @@ void main() {
     required String category,
     required int amountInCents,
     required DateTime date,
+    String? dependentId,
   }) {
     return Expense(
       id: id,
@@ -21,6 +22,7 @@ void main() {
       category: category,
       amountInCents: amountInCents,
       description: 'Despesa $id',
+      dependentId: dependentId,
       origem: 'MANUAL',
       createdAt: date,
     );
@@ -200,5 +202,96 @@ void main() {
       expect(result.ytdCategories, hasLength(1));
       expect(result.percentChangeVsPrev, closeTo(-100.0, 0.001));
     });
+
+    test(
+      'evaluates YTD education cap per person across Titular and dependents '
+      '(including soft-deleted)',
+      () {
+        final cap = DeductionCaps.capFor(DeductionCategory.educacao, year)!;
+        final depActive = Dependent(
+          id: 'dep-a',
+          name: 'Ana',
+          relationship: 'filho',
+          birthDate: DateTime(2016, 4, 10),
+          createdAt: DateTime(2025),
+        );
+        final depDeleted = Dependent(
+          id: 'dep-old',
+          name: 'Pedro',
+          relationship: 'filho',
+          birthDate: DateTime(2014, 8, 20),
+          createdAt: DateTime(2024),
+          deletedAt: DateTime(2025, 3, 15),
+        );
+
+        final monthExpenses = [
+          makeExpense(
+            id: 'm-titular',
+            category: 'educacao',
+            amountInCents: 200000,
+            date: DateTime(year, 5, 10),
+          ),
+          makeExpense(
+            id: 'm-ana',
+            category: 'educacao',
+            amountInCents: 100000,
+            date: DateTime(year, 5, 12),
+            dependentId: depActive.id,
+          ),
+        ];
+
+        final ytdExpenses = [
+          // Titular YTD = 500000 (over 356150 cap -> surplus 143850)
+          makeExpense(
+            id: 'y-titular-1',
+            category: 'educacao',
+            amountInCents: 300000,
+            date: DateTime(year, 2, 10),
+          ),
+          // Ana YTD = 200000 (under cap -> no surplus)
+          makeExpense(
+            id: 'y-ana-1',
+            category: 'educacao',
+            amountInCents: 100000,
+            date: DateTime(year, 3, 10),
+            dependentId: depActive.id,
+          ),
+          // Soft-deleted Pedro YTD = 150000 (under cap -> preserved)
+          makeExpense(
+            id: 'y-pedro-1',
+            category: 'educacao',
+            amountInCents: 150000,
+            date: DateTime(year, 1, 15),
+            dependentId: depDeleted.id,
+          ),
+          ...monthExpenses,
+        ];
+
+        final result = service.computeMonthly(
+          monthExpenses: monthExpenses,
+          prevMonthExpenses: const [],
+          yearToDateExpenses: ytdExpenses,
+          year: year,
+          month: 5,
+          dependentsById: {
+            depActive.id: depActive,
+            depDeleted.id: depDeleted,
+          },
+        );
+
+        final ytdEdu = result.ytdCategories.firstWhere(
+          (c) => c.category == DeductionCategory.educacao,
+        );
+        expect(ytdEdu.totalInCents, 850000);
+        // Titular capped at cap + Ana 200000 + Pedro 150000
+        expect(ytdEdu.deductibleInCents, cap + 200000 + 150000);
+        expect(ytdEdu.surplusInCents, 500000 - cap);
+        expect(ytdEdu.capInCents, cap * 3);
+        expect(
+          ytdEdu.personBreakdowns.map((p) => p.displayLabel),
+          ['Titular', 'Ana', 'Pedro (removido)'],
+        );
+      },
+    );
   });
 }

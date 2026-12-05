@@ -90,6 +90,17 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _dependentIdMeta = const VerificationMeta(
+    'dependentId',
+  );
+  @override
+  late final GeneratedColumn<String> dependentId = GeneratedColumn<String>(
+    'dependent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _origemMeta = const VerificationMeta('origem');
   @override
   late final GeneratedColumn<String> origem = GeneratedColumn<String>(
@@ -143,6 +154,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     receiptPath,
     beneficiario,
     cnpj,
+    dependentId,
     origem,
     createdAt,
     updatedAt,
@@ -227,6 +239,15 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         cnpj.isAcceptableOrUnknown(data['cnpj']!, _cnpjMeta),
       );
     }
+    if (data.containsKey('dependent_id')) {
+      context.handle(
+        _dependentIdMeta,
+        dependentId.isAcceptableOrUnknown(
+          data['dependent_id']!,
+          _dependentIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('origem')) {
       context.handle(
         _origemMeta,
@@ -294,6 +315,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.string,
         data['${effectivePrefix}cnpj'],
       ),
+      dependentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dependent_id'],
+      ),
       origem: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}origem'],
@@ -328,6 +353,7 @@ class Expense extends DataClass implements Insertable<Expense> {
   final String? receiptPath;
   final String? beneficiario;
   final String? cnpj;
+  final String? dependentId;
   final String origem;
   final DateTime createdAt;
   final DateTime? updatedAt;
@@ -341,6 +367,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     this.receiptPath,
     this.beneficiario,
     this.cnpj,
+    this.dependentId,
     required this.origem,
     required this.createdAt,
     this.updatedAt,
@@ -362,6 +389,9 @@ class Expense extends DataClass implements Insertable<Expense> {
     }
     if (!nullToAbsent || cnpj != null) {
       map['cnpj'] = Variable<String>(cnpj);
+    }
+    if (!nullToAbsent || dependentId != null) {
+      map['dependent_id'] = Variable<String>(dependentId);
     }
     map['origem'] = Variable<String>(origem);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -388,6 +418,9 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? const Value.absent()
           : Value(beneficiario),
       cnpj: cnpj == null && nullToAbsent ? const Value.absent() : Value(cnpj),
+      dependentId: dependentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dependentId),
       origem: Value(origem),
       createdAt: Value(createdAt),
       updatedAt: updatedAt == null && nullToAbsent
@@ -413,6 +446,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       receiptPath: serializer.fromJson<String?>(json['receiptPath']),
       beneficiario: serializer.fromJson<String?>(json['beneficiario']),
       cnpj: serializer.fromJson<String?>(json['cnpj']),
+      dependentId: serializer.fromJson<String?>(json['dependentId']),
       origem: serializer.fromJson<String>(json['origem']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
@@ -431,6 +465,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'receiptPath': serializer.toJson<String?>(receiptPath),
       'beneficiario': serializer.toJson<String?>(beneficiario),
       'cnpj': serializer.toJson<String?>(cnpj),
+      'dependentId': serializer.toJson<String?>(dependentId),
       'origem': serializer.toJson<String>(origem),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
@@ -447,6 +482,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     Value<String?> receiptPath = const Value.absent(),
     Value<String?> beneficiario = const Value.absent(),
     Value<String?> cnpj = const Value.absent(),
+    Value<String?> dependentId = const Value.absent(),
     String? origem,
     DateTime? createdAt,
     Value<DateTime?> updatedAt = const Value.absent(),
@@ -460,6 +496,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     receiptPath: receiptPath.present ? receiptPath.value : this.receiptPath,
     beneficiario: beneficiario.present ? beneficiario.value : this.beneficiario,
     cnpj: cnpj.present ? cnpj.value : this.cnpj,
+    dependentId: dependentId.present ? dependentId.value : this.dependentId,
     origem: origem ?? this.origem,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -483,6 +520,9 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? data.beneficiario.value
           : this.beneficiario,
       cnpj: data.cnpj.present ? data.cnpj.value : this.cnpj,
+      dependentId: data.dependentId.present
+          ? data.dependentId.value
+          : this.dependentId,
       origem: data.origem.present ? data.origem.value : this.origem,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -501,6 +541,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('receiptPath: $receiptPath, ')
           ..write('beneficiario: $beneficiario, ')
           ..write('cnpj: $cnpj, ')
+          ..write('dependentId: $dependentId, ')
           ..write('origem: $origem, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -519,6 +560,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     receiptPath,
     beneficiario,
     cnpj,
+    dependentId,
     origem,
     createdAt,
     updatedAt,
@@ -536,6 +578,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.receiptPath == this.receiptPath &&
           other.beneficiario == this.beneficiario &&
           other.cnpj == this.cnpj &&
+          other.dependentId == this.dependentId &&
           other.origem == this.origem &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -551,6 +594,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<String?> receiptPath;
   final Value<String?> beneficiario;
   final Value<String?> cnpj;
+  final Value<String?> dependentId;
   final Value<String> origem;
   final Value<DateTime> createdAt;
   final Value<DateTime?> updatedAt;
@@ -565,6 +609,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.receiptPath = const Value.absent(),
     this.beneficiario = const Value.absent(),
     this.cnpj = const Value.absent(),
+    this.dependentId = const Value.absent(),
     this.origem = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -580,6 +625,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.receiptPath = const Value.absent(),
     this.beneficiario = const Value.absent(),
     this.cnpj = const Value.absent(),
+    this.dependentId = const Value.absent(),
     this.origem = const Value.absent(),
     required DateTime createdAt,
     this.updatedAt = const Value.absent(),
@@ -600,6 +646,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<String>? receiptPath,
     Expression<String>? beneficiario,
     Expression<String>? cnpj,
+    Expression<String>? dependentId,
     Expression<String>? origem,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -615,6 +662,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (receiptPath != null) 'receipt_path': receiptPath,
       if (beneficiario != null) 'beneficiario': beneficiario,
       if (cnpj != null) 'cnpj': cnpj,
+      if (dependentId != null) 'dependent_id': dependentId,
       if (origem != null) 'origem': origem,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -632,6 +680,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<String?>? receiptPath,
     Value<String?>? beneficiario,
     Value<String?>? cnpj,
+    Value<String?>? dependentId,
     Value<String>? origem,
     Value<DateTime>? createdAt,
     Value<DateTime?>? updatedAt,
@@ -647,6 +696,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       receiptPath: receiptPath ?? this.receiptPath,
       beneficiario: beneficiario ?? this.beneficiario,
       cnpj: cnpj ?? this.cnpj,
+      dependentId: dependentId ?? this.dependentId,
       origem: origem ?? this.origem,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -682,6 +732,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (cnpj.present) {
       map['cnpj'] = Variable<String>(cnpj.value);
     }
+    if (dependentId.present) {
+      map['dependent_id'] = Variable<String>(dependentId.value);
+    }
     if (origem.present) {
       map['origem'] = Variable<String>(origem.value);
     }
@@ -711,6 +764,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('receiptPath: $receiptPath, ')
           ..write('beneficiario: $beneficiario, ')
           ..write('cnpj: $cnpj, ')
+          ..write('dependentId: $dependentId, ')
           ..write('origem: $origem, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1896,6 +1950,17 @@ class $RecurringExpensesTable extends RecurringExpenses
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _dependentIdMeta = const VerificationMeta(
+    'dependentId',
+  );
+  @override
+  late final GeneratedColumn<String> dependentId = GeneratedColumn<String>(
+    'dependent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isActiveMeta = const VerificationMeta(
     'isActive',
   );
@@ -1956,6 +2021,7 @@ class $RecurringExpensesTable extends RecurringExpenses
     nextDueDate,
     beneficiario,
     cnpj,
+    dependentId,
     isActive,
     createdAt,
     updatedAt,
@@ -2062,6 +2128,15 @@ class $RecurringExpensesTable extends RecurringExpenses
         cnpj.isAcceptableOrUnknown(data['cnpj']!, _cnpjMeta),
       );
     }
+    if (data.containsKey('dependent_id')) {
+      context.handle(
+        _dependentIdMeta,
+        dependentId.isAcceptableOrUnknown(
+          data['dependent_id']!,
+          _dependentIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_active')) {
       context.handle(
         _isActiveMeta,
@@ -2137,6 +2212,10 @@ class $RecurringExpensesTable extends RecurringExpenses
         DriftSqlType.string,
         data['${effectivePrefix}cnpj'],
       ),
+      dependentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dependent_id'],
+      ),
       isActive: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
@@ -2174,6 +2253,7 @@ class RecurringExpense extends DataClass
   final DateTime nextDueDate;
   final String? beneficiario;
   final String? cnpj;
+  final String? dependentId;
   final bool isActive;
   final DateTime createdAt;
   final DateTime? updatedAt;
@@ -2189,6 +2269,7 @@ class RecurringExpense extends DataClass
     required this.nextDueDate,
     this.beneficiario,
     this.cnpj,
+    this.dependentId,
     required this.isActive,
     required this.createdAt,
     this.updatedAt,
@@ -2212,6 +2293,9 @@ class RecurringExpense extends DataClass
     }
     if (!nullToAbsent || cnpj != null) {
       map['cnpj'] = Variable<String>(cnpj);
+    }
+    if (!nullToAbsent || dependentId != null) {
+      map['dependent_id'] = Variable<String>(dependentId);
     }
     map['is_active'] = Variable<bool>(isActive);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -2240,6 +2324,9 @@ class RecurringExpense extends DataClass
           ? const Value.absent()
           : Value(beneficiario),
       cnpj: cnpj == null && nullToAbsent ? const Value.absent() : Value(cnpj),
+      dependentId: dependentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dependentId),
       isActive: Value(isActive),
       createdAt: Value(createdAt),
       updatedAt: updatedAt == null && nullToAbsent
@@ -2267,6 +2354,7 @@ class RecurringExpense extends DataClass
       nextDueDate: serializer.fromJson<DateTime>(json['nextDueDate']),
       beneficiario: serializer.fromJson<String?>(json['beneficiario']),
       cnpj: serializer.fromJson<String?>(json['cnpj']),
+      dependentId: serializer.fromJson<String?>(json['dependentId']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
@@ -2287,6 +2375,7 @@ class RecurringExpense extends DataClass
       'nextDueDate': serializer.toJson<DateTime>(nextDueDate),
       'beneficiario': serializer.toJson<String?>(beneficiario),
       'cnpj': serializer.toJson<String?>(cnpj),
+      'dependentId': serializer.toJson<String?>(dependentId),
       'isActive': serializer.toJson<bool>(isActive),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
@@ -2305,6 +2394,7 @@ class RecurringExpense extends DataClass
     DateTime? nextDueDate,
     Value<String?> beneficiario = const Value.absent(),
     Value<String?> cnpj = const Value.absent(),
+    Value<String?> dependentId = const Value.absent(),
     bool? isActive,
     DateTime? createdAt,
     Value<DateTime?> updatedAt = const Value.absent(),
@@ -2320,6 +2410,7 @@ class RecurringExpense extends DataClass
     nextDueDate: nextDueDate ?? this.nextDueDate,
     beneficiario: beneficiario.present ? beneficiario.value : this.beneficiario,
     cnpj: cnpj.present ? cnpj.value : this.cnpj,
+    dependentId: dependentId.present ? dependentId.value : this.dependentId,
     isActive: isActive ?? this.isActive,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -2349,6 +2440,9 @@ class RecurringExpense extends DataClass
           ? data.beneficiario.value
           : this.beneficiario,
       cnpj: data.cnpj.present ? data.cnpj.value : this.cnpj,
+      dependentId: data.dependentId.present
+          ? data.dependentId.value
+          : this.dependentId,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -2369,6 +2463,7 @@ class RecurringExpense extends DataClass
           ..write('nextDueDate: $nextDueDate, ')
           ..write('beneficiario: $beneficiario, ')
           ..write('cnpj: $cnpj, ')
+          ..write('dependentId: $dependentId, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2389,6 +2484,7 @@ class RecurringExpense extends DataClass
     nextDueDate,
     beneficiario,
     cnpj,
+    dependentId,
     isActive,
     createdAt,
     updatedAt,
@@ -2408,6 +2504,7 @@ class RecurringExpense extends DataClass
           other.nextDueDate == this.nextDueDate &&
           other.beneficiario == this.beneficiario &&
           other.cnpj == this.cnpj &&
+          other.dependentId == this.dependentId &&
           other.isActive == this.isActive &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -2425,6 +2522,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
   final Value<DateTime> nextDueDate;
   final Value<String?> beneficiario;
   final Value<String?> cnpj;
+  final Value<String?> dependentId;
   final Value<bool> isActive;
   final Value<DateTime> createdAt;
   final Value<DateTime?> updatedAt;
@@ -2441,6 +2539,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
     this.nextDueDate = const Value.absent(),
     this.beneficiario = const Value.absent(),
     this.cnpj = const Value.absent(),
+    this.dependentId = const Value.absent(),
     this.isActive = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2458,6 +2557,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
     required DateTime nextDueDate,
     this.beneficiario = const Value.absent(),
     this.cnpj = const Value.absent(),
+    this.dependentId = const Value.absent(),
     this.isActive = const Value.absent(),
     required DateTime createdAt,
     this.updatedAt = const Value.absent(),
@@ -2482,6 +2582,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
     Expression<DateTime>? nextDueDate,
     Expression<String>? beneficiario,
     Expression<String>? cnpj,
+    Expression<String>? dependentId,
     Expression<bool>? isActive,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2499,6 +2600,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
       if (nextDueDate != null) 'next_due_date': nextDueDate,
       if (beneficiario != null) 'beneficiario': beneficiario,
       if (cnpj != null) 'cnpj': cnpj,
+      if (dependentId != null) 'dependent_id': dependentId,
       if (isActive != null) 'is_active': isActive,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2518,6 +2620,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
     Value<DateTime>? nextDueDate,
     Value<String?>? beneficiario,
     Value<String?>? cnpj,
+    Value<String?>? dependentId,
     Value<bool>? isActive,
     Value<DateTime>? createdAt,
     Value<DateTime?>? updatedAt,
@@ -2535,6 +2638,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
       nextDueDate: nextDueDate ?? this.nextDueDate,
       beneficiario: beneficiario ?? this.beneficiario,
       cnpj: cnpj ?? this.cnpj,
+      dependentId: dependentId ?? this.dependentId,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2576,6 +2680,9 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
     if (cnpj.present) {
       map['cnpj'] = Variable<String>(cnpj.value);
     }
+    if (dependentId.present) {
+      map['dependent_id'] = Variable<String>(dependentId.value);
+    }
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
@@ -2607,6 +2714,7 @@ class RecurringExpensesCompanion extends UpdateCompanion<RecurringExpense> {
           ..write('nextDueDate: $nextDueDate, ')
           ..write('beneficiario: $beneficiario, ')
           ..write('cnpj: $cnpj, ')
+          ..write('dependentId: $dependentId, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3772,6 +3880,7 @@ typedef $$ExpensesTableCreateCompanionBuilder =
       Value<String?> receiptPath,
       Value<String?> beneficiario,
       Value<String?> cnpj,
+      Value<String?> dependentId,
       Value<String> origem,
       required DateTime createdAt,
       Value<DateTime?> updatedAt,
@@ -3788,6 +3897,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder =
       Value<String?> receiptPath,
       Value<String?> beneficiario,
       Value<String?> cnpj,
+      Value<String?> dependentId,
       Value<String> origem,
       Value<DateTime> createdAt,
       Value<DateTime?> updatedAt,
@@ -3865,6 +3975,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get cnpj => $composableBuilder(
     column: $table.cnpj,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3963,6 +4078,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get origem => $composableBuilder(
     column: $table.origem,
     builder: (column) => ColumnOrderings(column),
@@ -4024,6 +4144,11 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<String> get cnpj =>
       $composableBuilder(column: $table.cnpj, builder: (column) => column);
+
+  GeneratedColumn<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get origem =>
       $composableBuilder(column: $table.origem, builder: (column) => column);
@@ -4099,6 +4224,7 @@ class $$ExpensesTableTableManager
                 Value<String?> receiptPath = const Value.absent(),
                 Value<String?> beneficiario = const Value.absent(),
                 Value<String?> cnpj = const Value.absent(),
+                Value<String?> dependentId = const Value.absent(),
                 Value<String> origem = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -4113,6 +4239,7 @@ class $$ExpensesTableTableManager
                 receiptPath: receiptPath,
                 beneficiario: beneficiario,
                 cnpj: cnpj,
+                dependentId: dependentId,
                 origem: origem,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4129,6 +4256,7 @@ class $$ExpensesTableTableManager
                 Value<String?> receiptPath = const Value.absent(),
                 Value<String?> beneficiario = const Value.absent(),
                 Value<String?> cnpj = const Value.absent(),
+                Value<String?> dependentId = const Value.absent(),
                 Value<String> origem = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -4143,6 +4271,7 @@ class $$ExpensesTableTableManager
                 receiptPath: receiptPath,
                 beneficiario: beneficiario,
                 cnpj: cnpj,
+                dependentId: dependentId,
                 origem: origem,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4915,6 +5044,7 @@ typedef $$RecurringExpensesTableCreateCompanionBuilder =
       required DateTime nextDueDate,
       Value<String?> beneficiario,
       Value<String?> cnpj,
+      Value<String?> dependentId,
       Value<bool> isActive,
       required DateTime createdAt,
       Value<DateTime?> updatedAt,
@@ -4933,6 +5063,7 @@ typedef $$RecurringExpensesTableUpdateCompanionBuilder =
       Value<DateTime> nextDueDate,
       Value<String?> beneficiario,
       Value<String?> cnpj,
+      Value<String?> dependentId,
       Value<bool> isActive,
       Value<DateTime> createdAt,
       Value<DateTime?> updatedAt,
@@ -4996,6 +5127,11 @@ class $$RecurringExpensesTableFilterComposer
 
   ColumnFilters<String> get cnpj => $composableBuilder(
     column: $table.cnpj,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5079,6 +5215,11 @@ class $$RecurringExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
@@ -5151,6 +5292,11 @@ class $$RecurringExpensesTableAnnotationComposer
   GeneratedColumn<String> get cnpj =>
       $composableBuilder(column: $table.cnpj, builder: (column) => column);
 
+  GeneratedColumn<String> get dependentId => $composableBuilder(
+    column: $table.dependentId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
 
@@ -5214,6 +5360,7 @@ class $$RecurringExpensesTableTableManager
                 Value<DateTime> nextDueDate = const Value.absent(),
                 Value<String?> beneficiario = const Value.absent(),
                 Value<String?> cnpj = const Value.absent(),
+                Value<String?> dependentId = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -5230,6 +5377,7 @@ class $$RecurringExpensesTableTableManager
                 nextDueDate: nextDueDate,
                 beneficiario: beneficiario,
                 cnpj: cnpj,
+                dependentId: dependentId,
                 isActive: isActive,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -5248,6 +5396,7 @@ class $$RecurringExpensesTableTableManager
                 required DateTime nextDueDate,
                 Value<String?> beneficiario = const Value.absent(),
                 Value<String?> cnpj = const Value.absent(),
+                Value<String?> dependentId = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -5264,6 +5413,7 @@ class $$RecurringExpensesTableTableManager
                 nextDueDate: nextDueDate,
                 beneficiario: beneficiario,
                 cnpj: cnpj,
+                dependentId: dependentId,
                 isActive: isActive,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

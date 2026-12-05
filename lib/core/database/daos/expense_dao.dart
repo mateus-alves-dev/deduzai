@@ -136,4 +136,16 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
         .map((row) => row.read(countExpr) ?? 0)
         .getSingle();
   }
+
+  Future<int> countByDependentId(String dependentId) {
+    final countExpr = expenses.id.count();
+    return (selectOnly(expenses)
+          ..where(
+            expenses.deletedAt.isNull() &
+                expenses.dependentId.equals(dependentId),
+          )
+          ..addColumns([countExpr]))
+        .map((row) => row.read(countExpr) ?? 0)
+        .getSingle();
+  }
 }

@@ -18,6 +18,7 @@ abstract class Expense with _$Expense {
     String? receiptPath,
     String? beneficiario,
     String? cnpj,
+    String? dependentId,
     DateTime? updatedAt,
     DateTime? deletedAt,
   }) = _Expense;
