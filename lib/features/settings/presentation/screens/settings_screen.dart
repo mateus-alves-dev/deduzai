@@ -1,5 +1,7 @@
+import 'package:deduzai/core/config/app_legal_config.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
+import 'package:deduzai/core/diagnostics/diagnostic_log_service.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
@@ -430,6 +432,25 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+          const _SectionHeader('Suporte'),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const Icon(Icons.bug_report_outlined),
+              title: const Text('Reportar problema'),
+              subtitle: const Text(
+                'Compartilhe um diagnóstico técnico sem dados pessoais',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              onTap: () => _showReportProblemDialog(context, ref),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           const _SectionHeader('Legal'),
           Card(
             margin: EdgeInsets.zero,
@@ -561,6 +582,57 @@ class SettingsScreen extends ConsumerWidget {
         content: Text('Todos os dados locais foram apagados.'),
       ),
     );
+  }
+
+  Future<void> _showReportProblemDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final shouldShare = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reportar problema'),
+        content: const Text(
+          'Precisa de ajuda? Entre em contato pelo e-mail '
+          '${AppLegalConfig.supportEmail} ou envie um relatório técnico.\n\n'
+          'Nenhum dado pessoal ou fiscal (como CPF, CNPJ, valores ou '
+          'comprovantes) é incluído — apenas a versão do aplicativo, '
+          'sistema operacional e registros técnicos anonimizados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Compartilhar diagnóstico'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldShare != true || !context.mounted) return;
+
+    try {
+      final file = await ref
+          .read(diagnosticLogServiceProvider)
+          .writeReportFile();
+      await ref.read(diagnosticFileSharerProvider)(
+        filePath: file.path,
+        subject: 'Diagnóstico DeduzAí',
+      );
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível gerar o relatório de diagnóstico.',
+            ),
+          ),
+        );
+      }
+    }
   }
 }
 

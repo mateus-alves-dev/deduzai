@@ -50,15 +50,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final dadosHeader = find.text('Dados');
       final backupTile = find.text('Backup e restauração');
       await tester.scrollUntilVisible(
-        backupTile,
+        dadosHeader,
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Dados'), findsOneWidget);
+      expect(dadosHeader, findsOneWidget);
       expect(backupTile, findsOneWidget);
 
       await tester.tap(backupTile);
