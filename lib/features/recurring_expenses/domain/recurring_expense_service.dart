@@ -6,7 +6,6 @@ import 'package:deduzai/core/domain/models/expense_origem.dart';
 import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -20,10 +19,15 @@ RecurringExpenseService recurringExpenseService(Ref ref) =>
     );
 
 class RecurringExpenseService {
-  RecurringExpenseService(this._dao, this._expenseService);
+  RecurringExpenseService(
+    this._dao,
+    this._expenseService, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final RecurringExpenseDao _dao;
   final ExpenseService _expenseService;
+  final DateTime Function() _clock;
   static const _uuid = Uuid();
 
   /// Computes the next due date strictly after [from].
@@ -92,8 +96,8 @@ class RecurringExpenseService {
     String? cnpj,
   }) async {
     final id = _uuid.v4();
-    final now = DateTime.now();
-    // nextDueDate starts at referenceDate so it's immediately due if in the past
+    final now = _clock();
+    // nextDueDate starts at referenceDate so it's immediately due if in past.
     await _dao.insertRecurringExpense(
       db.RecurringExpensesCompanion.insert(
         id: id,
@@ -138,13 +142,13 @@ class RecurringExpenseService {
         cnpj: Value(cnpj),
         isActive: Value(isActive),
         createdAt: Value(existing.createdAt),
-        updatedAt: Value(DateTime.now()),
+        updatedAt: Value(_clock()),
         deletedAt: const Value(null),
       ),
     );
   }
 
-  /// Register ONE occurrence of [template] for [forDate] and advance nextDueDate.
+  /// Register ONE occurrence of [template] for [forDate] and advance due date.
   Future<void> registerOccurrence(
     db.RecurringExpense template, {
     required DateTime forDate,
@@ -205,8 +209,8 @@ class RecurringExpenseService {
 
   Future<void> deleteTemplate(String id) => _dao.softDelete(id);
 
-  static DateTime _today() {
-    final now = DateTime.now();
+  DateTime _today() {
+    final now = _clock();
     return DateTime(now.year, now.month, now.day, 23, 59, 59);
   }
 }

@@ -169,13 +169,9 @@ class ExportService {
 
   // ── CSV generation ───────────────────────────────────────────────────────
 
-  /// Generates a CSV export and saves it to the temp directory.
-  ///
-  /// Returns the generated [File]. Share it via `share_plus`.
-  Future<File> generateCsv(
-    List<Expense> expenses,
-    int fiscalYear,
-  ) async {
+  /// Builds the full CSV content string (including UTF-8 BOM for Excel).
+  @visibleForTesting
+  String buildCsvContent(List<Expense> expenses) {
     final rows = <List<dynamic>>[
       [
         'data',
@@ -203,12 +199,23 @@ class ExportService {
     final csvContent = const CsvEncoder().convert(rows);
     // UTF-8 BOM for Excel compatibility (Spec 5.4)
     const bom = '\uFEFF';
+    return '$bom$csvContent';
+  }
+
+  /// Generates a CSV export and saves it to the temp directory.
+  ///
+  /// Returns the generated [File]. Share it via `share_plus`.
+  Future<File> generateCsv(
+    List<Expense> expenses,
+    int fiscalYear,
+  ) async {
+    final content = buildCsvContent(expenses);
     final now = DateTime.now();
     final dir = await getTemporaryDirectory();
     final fileName =
         'DeduzAi_IR_${fiscalYear}_${_timestampFormat.format(now)}.csv';
     final file = File('${dir.path}/$fileName');
-    await file.writeAsString('$bom$csvContent');
+    await file.writeAsString(content);
     return file;
   }
 

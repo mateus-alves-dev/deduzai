@@ -68,10 +68,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await m.createTable(appSettings);
       }
-      if (from < 6) {
+      if (from >= 4 && from < 6) {
         await m.addColumn(cnpjPreferences, cnpjPreferences.beneficiario);
       }
-      if (from < 7) {
+      if (from >= 4 && from < 7) {
         await m.addColumn(cnpjPreferences, cnpjPreferences.cnaeDescricao);
       }
       if (from < 8) {
