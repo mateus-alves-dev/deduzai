@@ -1,0 +1,67 @@
+name: CI Quality Gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_call:
+
+jobs:
+  verify:
+    name: Analyze, Codegen & Test
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install SQLite native library
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache pub packages
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run build_runner (codegen)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Verify generated files are up to date
+        run: |
+          status="$(git status --porcelain -- '*.g.dart' '*.freezed.dart')"
+          if [ -n "$status" ]; then
+            echo "::error::Generated files (*.g.dart, *.freezed.dart) are out of date. Run 'dart run build_runner build --delete-conflicting-outputs' and commit the changes."
+            echo "$status"
+            git diff --stat -- '*.g.dart' '*.freezed.dart'
+            exit 1
+          fi
+
+      - name: Run static analysis
+        # Fails on any warning or error; --no-fatal-infos avoids failing on
+        # pre-existing info-level lints in untouched modules until cleared.
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error

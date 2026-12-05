@@ -11,8 +11,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Quality Gate
+    uses: ./.github/workflows/ci.yml
+
   deploy:
     name: Build & Upload AAB
+    needs: [verify]
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

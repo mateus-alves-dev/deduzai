@@ -1,0 +1,388 @@
+import 'package:deduzai/core/database/app_database.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('AppDatabase schema migrations', () {
+    test('upgrades v1 database to v11 preserving rows and adding schema',
+        () async {
+      final unixDate = DateTime(2024, 5, 10).millisecondsSinceEpoch ~/ 1000;
+      final unixCreated = DateTime(2024, 5, 11).millisecondsSinceEpoch ~/ 1000;
+
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb
+              ..execute('''
+                CREATE TABLE expenses (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  date INTEGER NOT NULL,
+                  category TEXT NOT NULL,
+                  amount_in_cents INTEGER NOT NULL,
+                  description TEXT NOT NULL,
+                  receipt_path TEXT,
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER,
+                  deleted_at INTEGER
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE receipts (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  expense_id TEXT NOT NULL REFERENCES expenses (id),
+                  local_path TEXT NOT NULL,
+                  created_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute(
+                '''
+                INSERT INTO expenses
+                  (id, date, category, amount_in_cents, description, receipt_path, created_at)
+                VALUES
+                  ('exp-v1', $unixDate, 'saude', 35000, 'Consulta v1', '/v1/r.jpg', $unixCreated)
+                ''',
+              )
+              ..execute(
+                '''
+                INSERT INTO receipts (id, expense_id, local_path, created_at)
+                VALUES ('rec-v1', 'exp-v1', '/v1/r.jpg', $unixCreated)
+                ''',
+              )
+              ..execute('PRAGMA user_version = 1');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      // Trigger database open & migration.
+      final expenses = await db.expenseDao.getAll();
+
+      // Verify schema upgraded to v11.
+      final versionRow =
+          await db.customSelect('PRAGMA user_version').getSingle();
+      expect(versionRow.read<int>('user_version'), 11);
+
+      // Verify pre-existing v1 expense preserved with v2/v3 defaults.
+      expect(expenses, hasLength(1));
+      final exp = expenses.single;
+      expect(exp.id, 'exp-v1');
+      expect(exp.category, 'saude');
+      expect(exp.amountInCents, 35000);
+      expect(exp.description, 'Consulta v1');
+      expect(exp.origem, 'MANUAL');
+      expect(exp.beneficiario, isNull);
+      expect(exp.cnpj, isNull);
+
+      // Verify pre-existing v1 receipt preserved with v3 nullable columns.
+      final receipt = await db.receiptDao.findById('rec-v1');
+      expect(receipt, isNotNull);
+      expect(receipt!.expenseId, 'exp-v1');
+      expect(receipt.localPath, '/v1/r.jpg');
+      expect(receipt.mimeType, isNull);
+      expect(receipt.tamanhoBytes, isNull);
+      expect(receipt.ocrStatus, isNull);
+
+      // Verify all v2/v3/v6/v7 columns and v4/v5/v8/v9/v11 tables support CRUD.
+      await db.expenseDao.insertExpense(
+        ExpensesCompanion.insert(
+          id: 'exp-v11',
+          date: DateTime(2025, 6),
+          category: 'educacao',
+          amountInCents: 120000,
+          description: 'Mensalidade',
+          beneficiario: const Value('Colégio Exemplo'),
+          cnpj: const Value('11222333000181'),
+          origem: const Value('RECORRENTE'),
+          createdAt: DateTime(2025, 6),
+        ),
+      );
+      await db.receiptDao.insertReceipt(
+        ReceiptsCompanion.insert(
+          id: 'rec-v11',
+          expenseId: 'exp-v11',
+          localPath: '/v11/r.jpg',
+          mimeType: const Value('image/jpeg'),
+          tamanhoBytes: const Value(4096),
+          ocrStatus: const Value('done'),
+          createdAt: DateTime(2025, 6),
+        ),
+      );
+
+      // v4 + v6 + v7: cnpj_preferences with beneficiario & cnae_descricao.
+      await db.cnpjPreferenceDao.upsert(
+        '11222333000181',
+        'educacao',
+        beneficiario: 'Colégio Exemplo',
+        cnaeDescricao: 'Ensino médio',
+      );
+      final pref = await db.cnpjPreferenceDao.getByKey('11222333000181');
+      expect(pref?.beneficiario, 'Colégio Exemplo');
+      expect(pref?.cnaeDescricao, 'Ensino médio');
+
+      // v5: app_settings.
+      await db.appSettingsDao.setValue('theme_mode', 'dark');
+      expect(await db.appSettingsDao.getValue('theme_mode'), 'dark');
+
+      // v8: recurring_expenses.
+      await db.recurringExpenseDao.insertRecurringExpense(
+        RecurringExpensesCompanion.insert(
+          id: 'rec-exp-1',
+          description: 'Plano de Saúde',
+          amountInCents: 50000,
+          category: 'saude',
+          frequency: 'mensal',
+          referenceDate: DateTime(2025),
+          nextDueDate: DateTime(2025, 2),
+          createdAt: DateTime(2025),
+        ),
+      );
+      expect(await db.recurringExpenseDao.getById('rec-exp-1'), isNotNull);
+
+      // v9: filter_favorites.
+      await db.filterFavoriteDao.insert(
+        FilterFavoritesCompanion.insert(
+          id: 'fav-1',
+          nome: 'Saúde',
+          criadoEm: DateTime(2025),
+          atualizadoEm: DateTime(2025),
+        ),
+      );
+      expect(await db.filterFavoriteDao.count(), 1);
+
+      // v11: dependents.
+      await db.dependentsDao.insertDependent(
+        DependentsCompanion.insert(
+          id: 'dep-1',
+          name: 'Maria',
+          relationship: 'filho',
+          birthDate: DateTime(2018, 4, 20),
+          createdAt: DateTime(2025),
+        ),
+      );
+      expect(await db.dependentsDao.getActiveCount(), 1);
+
+      // v10: verify all 4 indexes exist in sqlite_master.
+      final indexRows = await db.customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'index'",
+      ).get();
+      final indexNames = indexRows.map((r) => r.read<String>('name')).toSet();
+      expect(
+        indexNames,
+        containsAll([
+          'idx_expenses_date',
+          'idx_expenses_deleted_at',
+          'idx_expenses_category',
+          'idx_receipts_expense_id',
+        ]),
+      );
+    });
+
+    test('upgrades intermediate v9 database to v11 idempotently', () async {
+      final unixDate = DateTime(2025, 1, 15).millisecondsSinceEpoch ~/ 1000;
+
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb
+              ..execute('''
+                CREATE TABLE expenses (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  date INTEGER NOT NULL,
+                  category TEXT NOT NULL,
+                  amount_in_cents INTEGER NOT NULL,
+                  description TEXT NOT NULL,
+                  receipt_path TEXT,
+                  beneficiario TEXT,
+                  cnpj TEXT,
+                  origem TEXT NOT NULL DEFAULT 'MANUAL',
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER,
+                  deleted_at INTEGER
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE receipts (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  expense_id TEXT NOT NULL REFERENCES expenses (id),
+                  local_path TEXT NOT NULL,
+                  mime_type TEXT,
+                  tamanho_bytes INTEGER,
+                  ocr_status TEXT,
+                  created_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE cnpj_preferences (
+                  cnpj TEXT NOT NULL PRIMARY KEY,
+                  category TEXT NOT NULL,
+                  beneficiario TEXT,
+                  cnae_descricao TEXT,
+                  updated_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE app_settings (
+                  key TEXT NOT NULL PRIMARY KEY,
+                  value TEXT NOT NULL
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE recurring_expenses (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  description TEXT NOT NULL,
+                  amount_in_cents INTEGER NOT NULL,
+                  category TEXT NOT NULL,
+                  frequency TEXT NOT NULL,
+                  day_of_month INTEGER,
+                  reference_date INTEGER NOT NULL,
+                  next_due_date INTEGER NOT NULL,
+                  beneficiario TEXT,
+                  cnpj TEXT,
+                  is_active INTEGER NOT NULL DEFAULT 1,
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER,
+                  deleted_at INTEGER
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE filter_favorites (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  nome TEXT NOT NULL,
+                  categorias TEXT,
+                  data_inicio INTEGER,
+                  data_fim INTEGER,
+                  valor_min INTEGER,
+                  valor_max INTEGER,
+                  com_comprovante INTEGER,
+                  criado_em INTEGER NOT NULL,
+                  atualizado_em INTEGER NOT NULL
+                )
+              ''')
+              // Pre-create one v10 index to verify IF NOT EXISTS idempotency.
+              ..execute(
+                'CREATE INDEX idx_expenses_date ON expenses(date)',
+              )
+              ..execute(
+                '''
+                INSERT INTO filter_favorites (id, nome, criado_em, atualizado_em)
+                VALUES ('fav-v9', 'Favorito v9', $unixDate, $unixDate)
+                ''',
+              )
+              ..execute('PRAGMA user_version = 9');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      // Trigger migration and verify existing v9 row preserved.
+      expect(await db.filterFavoriteDao.count(), 1);
+
+      final versionRow =
+          await db.customSelect('PRAGMA user_version').getSingle();
+      expect(versionRow.read<int>('user_version'), 11);
+
+      // Verify v10 indexes created cleanly.
+      final indexRows = await db.customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'index'",
+      ).get();
+      final indexNames = indexRows.map((r) => r.read<String>('name')).toSet();
+      expect(
+        indexNames,
+        containsAll([
+          'idx_expenses_date',
+          'idx_expenses_deleted_at',
+          'idx_expenses_category',
+          'idx_receipts_expense_id',
+        ]),
+      );
+
+      // Verify v11 dependents table works.
+      await db.dependentsDao.insertDependent(
+        DependentsCompanion.insert(
+          id: 'dep-v11',
+          name: 'João',
+          relationship: 'filho',
+          birthDate: DateTime(2016, 8, 12),
+          createdAt: DateTime(2025, 2),
+        ),
+      );
+      expect(await db.dependentsDao.getActiveCount(), 1);
+    });
+
+    test('upgrades v4 database to v11 adding v6/v7 cnpj_preferences columns',
+        () async {
+      final unixDate = DateTime(2024, 9, 10).millisecondsSinceEpoch ~/ 1000;
+
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb
+              ..execute('''
+                CREATE TABLE expenses (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  date INTEGER NOT NULL,
+                  category TEXT NOT NULL,
+                  amount_in_cents INTEGER NOT NULL,
+                  description TEXT NOT NULL,
+                  receipt_path TEXT,
+                  beneficiario TEXT,
+                  cnpj TEXT,
+                  origem TEXT NOT NULL DEFAULT 'MANUAL',
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER,
+                  deleted_at INTEGER
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE receipts (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  expense_id TEXT NOT NULL REFERENCES expenses (id),
+                  local_path TEXT NOT NULL,
+                  mime_type TEXT,
+                  tamanho_bytes INTEGER,
+                  ocr_status TEXT,
+                  created_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE cnpj_preferences (
+                  cnpj TEXT NOT NULL PRIMARY KEY,
+                  category TEXT NOT NULL,
+                  updated_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute(
+                '''
+                INSERT INTO cnpj_preferences (cnpj, category, updated_at)
+                VALUES ('12345678000190', 'saude', $unixDate)
+                ''',
+              )
+              ..execute('PRAGMA user_version = 4');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      final existing = await db.cnpjPreferenceDao.getByKey('12345678000190');
+      expect(existing, isNotNull);
+      expect(existing!.category, 'saude');
+      expect(existing.beneficiario, isNull);
+      expect(existing.cnaeDescricao, isNull);
+
+      final versionRow =
+          await db.customSelect('PRAGMA user_version').getSingle();
+      expect(versionRow.read<int>('user_version'), 11);
+
+      await db.cnpjPreferenceDao.upsert(
+        '12345678000190',
+        'saude',
+        beneficiario: 'Hospital Central',
+        cnaeDescricao: 'Atendimento hospitalar',
+      );
+      final updated = await db.cnpjPreferenceDao.getByKey('12345678000190');
+      expect(updated!.beneficiario, 'Hospital Central');
+      expect(updated.cnaeDescricao, 'Atendimento hospitalar');
+    });
+  });
+}

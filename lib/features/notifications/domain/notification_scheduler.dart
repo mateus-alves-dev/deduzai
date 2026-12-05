@@ -16,14 +16,20 @@ NotificationScheduler notificationScheduler(Ref ref) => NotificationScheduler(
 );
 
 class NotificationScheduler {
-  NotificationScheduler(this._service, this._settings, this._expenseDao);
+  NotificationScheduler(
+    this._service,
+    this._settings,
+    this._expenseDao, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final NotificationService _service;
   final AppSettingsDao _settings;
   final ExpenseDao _expenseDao;
+  final DateTime Function() _clock;
 
   Future<void> scheduleAll() async {
-    final now = DateTime.now();
+    final now = _clock();
     await _scheduleReminder(now);
     await _scheduleIrSeasonReminder(now);
   }
