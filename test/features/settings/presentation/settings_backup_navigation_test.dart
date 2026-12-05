@@ -72,6 +72,8 @@ void main() {
   );
 
   test('app router registers /settings/backup route', () {
+    final router = createRouter(initialLocation: '/expenses');
+    addTearDown(router.dispose);
     final matches = router.configuration.findMatch(Uri.parse('/settings/backup'));
     expect(matches.matches, isNotEmpty);
     expect(matches.fullPath, '/settings/backup');

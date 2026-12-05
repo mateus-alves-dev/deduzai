@@ -1,5 +1,6 @@
 import 'package:deduzai/app/router.dart';
 import 'package:deduzai/core/theme/app_theme.dart';
+import 'package:deduzai/features/auth/presentation/widgets/app_lock_gate.dart';
 import 'package:deduzai/features/settings/presentation/providers/theme_mode_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,8 @@ class DeduzAiApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
-      routerConfig: router,
+      routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => AppLockGate(child: child!),
     );
   }
 }
