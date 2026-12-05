@@ -15,6 +15,7 @@ abstract final class AppSettingsKeys {
   static const reminderFrequency = 'reminder_frequency';
   static const reminderTimeOfDay = 'reminder_time_of_day';
   static const themeMode = 'theme_mode';
+  static const lastBackupAt = 'last_backup_at';
 
   /// Key for gross annual income in centavos, per fiscal year.
   static String grossAnnualIncome(int year) => 'gross_annual_income_$year';

@@ -279,16 +279,34 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              leading: const Icon(Icons.archive_outlined),
-              title: const Text('Comprovantes arquivados'),
-              subtitle: const Text('Comprovantes de gastos excluídos'),
-              trailing: const Icon(Icons.chevron_right),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              onTap: () => context.push('/receipts/archived'),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('Backup e restauração'),
+                  subtitle: const Text(
+                    'Exporte ou restaure seus dados localmente',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  onTap: () => context.push('/settings/backup'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.archive_outlined),
+                  title: const Text('Comprovantes arquivados'),
+                  subtitle: const Text('Comprovantes de gastos excluídos'),
+                  trailing: const Icon(Icons.chevron_right),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  onTap: () => context.push('/receipts/archived'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),

@@ -1,5 +1,6 @@
 import 'package:deduzai/app/app_shell.dart';
 import 'package:deduzai/features/annual_summary/presentation/screens/annual_summary_screen.dart';
+import 'package:deduzai/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:deduzai/features/expense_entry/presentation/screens/camera_capture_screen.dart';
 import 'package:deduzai/features/expense_entry/presentation/screens/expense_form_screen.dart';
 import 'package:deduzai/features/expense_list/presentation/screens/expense_list_screen.dart';
@@ -74,6 +75,11 @@ final router = GoRouter(
             child: SettingsScreen(),
           ),
           routes: [
+            GoRoute(
+              path: 'backup',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const BackupRestoreScreen(),
+            ),
             GoRoute(
               path: 'privacy',
               parentNavigatorKey: _rootNavigatorKey,
