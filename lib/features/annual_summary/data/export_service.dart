@@ -5,6 +5,7 @@ import 'package:csv/csv.dart';
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/domain/models/annual_summary.dart';
 import 'package:deduzai/core/domain/models/category.dart';
+import 'package:deduzai/core/domain/models/dependent_label.dart';
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
@@ -52,11 +53,23 @@ class _PdfFonts {
 
 /// Top-level function for [compute] — builds PDF bytes in a background isolate.
 Future<Uint8List> _buildPdfInIsolate(
-  (AnnualSummary, List<Expense>, DateTime, PdfFontBundle) args,
+  (
+    AnnualSummary,
+    List<Expense>,
+    DateTime,
+    PdfFontBundle,
+    Map<String, Dependent>,
+  )
+  args,
 ) {
-  final (summary, expenses, now, fonts) = args;
-  return const ExportService()
-      .buildPdfBytes(summary, expenses, now, fonts);
+  final (summary, expenses, now, fonts, dependentsById) = args;
+  return const ExportService().buildPdfBytes(
+    summary,
+    expenses,
+    now,
+    fonts,
+    dependentsById: dependentsById,
+  );
 }
 
 /// Generates PDF and CSV export files for a given [AnnualSummary].
@@ -108,8 +121,9 @@ class ExportService {
   /// isolate via [compute] so the UI stays responsive.
   Future<File> generatePdf(
     AnnualSummary summary,
-    List<Expense> expenses,
-  ) async {
+    List<Expense> expenses, {
+    Map<String, Dependent> dependentsById = const {},
+  }) async {
     final now = DateTime.now();
     final fontBundle = PdfFontBundle(
       regular: await rootBundle.load('assets/fonts/Inter-Regular.ttf'),
@@ -118,7 +132,7 @@ class ExportService {
     );
     final bytes = await compute(
       _buildPdfInIsolate,
-      (summary, expenses, now, fontBundle),
+      (summary, expenses, now, fontBundle, dependentsById),
     );
     final dir = await getTemporaryDirectory();
     final fileName =
@@ -134,8 +148,9 @@ class ExportService {
     AnnualSummary summary,
     List<Expense> expenses,
     DateTime now,
-    PdfFontBundle fontBundle,
-  ) async {
+    PdfFontBundle fontBundle, {
+    Map<String, Dependent> dependentsById = const {},
+  }) async {
     final fonts = _PdfFonts(fontBundle);
     final theme = pw.ThemeData.withFont(
       base: fonts.regular,
@@ -157,7 +172,12 @@ class ExportService {
         header: (_) => _buildPdfHeader(summary, now, fonts),
         footer: (ctx) => _buildPdfFooter(ctx, now, fonts),
         build: (ctx) => [
-          ..._buildCategorySections(summary, groupedByCategory, fonts),
+          ..._buildCategorySections(
+            summary,
+            groupedByCategory,
+            fonts,
+            dependentsById,
+          ),
           pw.SizedBox(height: 20),
           _buildTotalRow(summary, fonts),
         ],
@@ -171,11 +191,15 @@ class ExportService {
 
   /// Builds the full CSV content string (including UTF-8 BOM for Excel).
   @visibleForTesting
-  String buildCsvContent(List<Expense> expenses) {
+  String buildCsvContent(
+    List<Expense> expenses, {
+    Map<String, Dependent> dependentsById = const {},
+  }) {
     final rows = <List<dynamic>>[
       [
         'data',
         'categoria',
+        'dependente',
         'beneficiario',
         'cnpj',
         'valor',
@@ -184,9 +208,15 @@ class ExportService {
       ],
       ...expenses.map((e) {
         final amountReais = e.amountInCents / 100;
+        final dependentLabel = resolveDependentLabel(
+          e.dependentId,
+          dependentsById,
+          markDeleted: false,
+        );
         return [
           _csvDateFormat.format(e.date),
           _parseCategory(e.category).label,
+          dependentLabel,
           e.beneficiario ?? '',
           e.cnpj ?? '',
           amountReais.toStringAsFixed(2),
@@ -207,9 +237,13 @@ class ExportService {
   /// Returns the generated [File]. Share it via `share_plus`.
   Future<File> generateCsv(
     List<Expense> expenses,
-    int fiscalYear,
-  ) async {
-    final content = buildCsvContent(expenses);
+    int fiscalYear, {
+    Map<String, Dependent> dependentsById = const {},
+  }) async {
+    final content = buildCsvContent(
+      expenses,
+      dependentsById: dependentsById,
+    );
     final now = DateTime.now();
     final dir = await getTemporaryDirectory();
     final fileName =
@@ -420,6 +454,7 @@ class ExportService {
     AnnualSummary summary,
     Map<DeductionCategory, List<Expense>> grouped,
     _PdfFonts fonts,
+    Map<String, Dependent> dependentsById,
   ) {
     final widgets = <pw.Widget>[];
 
@@ -494,22 +529,35 @@ class ExportService {
               bottom: pw.BorderSide(color: _grey200, width: 0.5),
             ),
             columnWidths: {
-              0: const pw.FixedColumnWidth(68),
-              1: const pw.FlexColumnWidth(),
-              2: const pw.FixedColumnWidth(85),
-              3: const pw.FixedColumnWidth(34),
+              0: const pw.FixedColumnWidth(62),
+              1: const pw.FixedColumnWidth(82),
+              2: const pw.FlexColumnWidth(),
+              3: const pw.FixedColumnWidth(76),
+              4: const pw.FixedColumnWidth(32),
             },
             children: [
               _tableHeaderRow(fonts, catColor),
               ...categoryExpenses.indexed.map(
-                (entry) =>
-                    _tableDataRow(entry.$2, entry.$1, fonts),
+                (entry) => _tableDataRow(
+                  entry.$2,
+                  entry.$1,
+                  fonts,
+                  dependentsById,
+                ),
               ),
             ],
           ),
         )
-        ..add(pw.SizedBox(height: 6))
-        // ── Subtotal box ──
+        ..add(pw.SizedBox(height: 6));
+
+      if (categorySummary.personBreakdowns.isNotEmpty) {
+        widgets
+          ..add(_buildPersonBreakdownBlock(categorySummary, fonts))
+          ..add(pw.SizedBox(height: 6));
+      }
+
+      // ── Subtotal box ──
+      widgets
         ..add(
           pw.Align(
             alignment: pw.Alignment.centerRight,
@@ -568,6 +616,98 @@ class ExportService {
     return widgets;
   }
 
+  pw.Widget _buildPersonBreakdownBlock(
+    CategorySummary categorySummary,
+    _PdfFonts fonts,
+  ) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: pw.BoxDecoration(
+        color: _grey50,
+        border: pw.Border.all(color: _grey200, width: 0.5),
+        borderRadius: pw.BorderRadius.circular(4),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'Teto individual por pessoa (${categorySummary.category.label})',
+            style: pw.TextStyle(
+              font: fonts.semiBold,
+              fontSize: 8,
+              color: _textSecondary,
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          ...categorySummary.personBreakdowns.map((person) {
+            final totalFmt = _currencyFormat.format(person.totalInCents / 100);
+            final deductibleFmt = _currencyFormat.format(
+              person.deductibleInCents / 100,
+            );
+            final capFmt = person.capInCents != null
+                ? _currencyFormat.format(person.capInCents! / 100)
+                : null;
+            return pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(vertical: 2),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Expanded(
+                    child: pw.Text(
+                      person.displayLabel,
+                      style: pw.TextStyle(
+                        font: fonts.semiBold,
+                        fontSize: 8,
+                        color: _textPrimary,
+                      ),
+                    ),
+                  ),
+                  pw.Row(
+                    mainAxisSize: pw.MainAxisSize.min,
+                    children: [
+                      pw.Text(
+                        'Gasto: $totalFmt',
+                        style: pw.TextStyle(
+                          font: fonts.regular,
+                          fontSize: 7.5,
+                          color: _textPrimary,
+                        ),
+                      ),
+                      if (capFmt != null) ...[
+                        pw.SizedBox(width: 8),
+                        pw.Text(
+                          'Teto individual: $capFmt',
+                          style: pw.TextStyle(
+                            font: fonts.regular,
+                            fontSize: 7.5,
+                            color: _textSecondary,
+                          ),
+                        ),
+                      ],
+                      pw.SizedBox(width: 8),
+                      pw.Text(
+                        'Dedutível: $deductibleFmt',
+                        style: pw.TextStyle(
+                          font: fonts.semiBold,
+                          fontSize: 7.5,
+                          color: _green800,
+                        ),
+                      ),
+                      if (person.surplusInCents != null) ...[
+                        pw.SizedBox(width: 6),
+                        _surplusBadge(person.surplusInCents!, fonts),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   pw.Widget _surplusBadge(int surplusInCents, _PdfFonts fonts) {
     final formatted = _currencyFormat.format(
       surplusInCents / 100,
@@ -616,6 +756,7 @@ class ExportService {
       ),
       children: [
         cell('DATA'),
+        cell('PESSOA'),
         cell('BENEFICIÁRIO / CNPJ'),
         cell('VALOR', align: pw.Alignment.centerRight),
         cell('COMP.', align: pw.Alignment.center),
@@ -623,9 +764,19 @@ class ExportService {
     );
   }
 
-  pw.TableRow _tableDataRow(Expense e, int index, _PdfFonts fonts) {
+  pw.TableRow _tableDataRow(
+    Expense e,
+    int index,
+    _PdfFonts fonts,
+    Map<String, Dependent> dependentsById,
+  ) {
     final rowColor = index.isOdd ? _grey50 : PdfColors.white;
     final hasCnpj = e.cnpj != null && e.cnpj!.isNotEmpty;
+    final personLabel = resolveDependentLabel(
+      e.dependentId,
+      dependentsById,
+      markDeleted: false,
+    );
 
     return pw.TableRow(
       decoration: pw.BoxDecoration(color: rowColor),
@@ -638,6 +789,18 @@ class ExportService {
             style: pw.TextStyle(
               font: fonts.regular,
               fontSize: 8.5,
+              color: _textPrimary,
+            ),
+          ),
+        ),
+        // Person (Titular / Dependent name)
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: pw.Text(
+            personLabel,
+            style: pw.TextStyle(
+              font: fonts.regular,
+              fontSize: 8,
               color: _textPrimary,
             ),
           ),

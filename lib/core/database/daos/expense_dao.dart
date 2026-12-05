@@ -7,7 +7,7 @@ part 'expense_dao.g.dart';
 
 @DriftAccessor(tables: [Expenses])
 class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
-  ExpenseDao(super.db);
+  ExpenseDao(super.attachedDatabase);
 
   Future<List<Expense>> getAll() =>
       (select(expenses)..where((e) => e.deletedAt.isNull())).get();
@@ -123,6 +123,18 @@ class ExpenseDao extends DatabaseAccessor<AppDatabase> with _$ExpenseDaoMixin {
             expenses.deletedAt.isNull() &
                 expenses.date.isBiggerOrEqualValue(start) &
                 expenses.date.isSmallerThanValue(end),
+          )
+          ..addColumns([countExpr]))
+        .map((row) => row.read(countExpr) ?? 0)
+        .getSingle();
+  }
+
+  Future<int> countByDependentId(String dependentId) {
+    final countExpr = expenses.id.count();
+    return (selectOnly(expenses)
+          ..where(
+            expenses.deletedAt.isNull() &
+                expenses.dependentId.equals(dependentId),
           )
           ..addColumns([countExpr]))
         .map((row) => row.read(countExpr) ?? 0)

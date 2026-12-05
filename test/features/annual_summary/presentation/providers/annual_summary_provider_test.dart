@@ -94,6 +94,9 @@ void main() {
       when(dependentsDao.watchActiveCount).thenAnswer(
         (_) => Stream<int>.value(0),
       );
+      when(dependentsDao.watchAllIncludingDeleted).thenAnswer(
+        (_) => Stream<List<Dependent>>.value(const []),
+      );
 
       final container = ProviderContainer(
         overrides: [
@@ -147,6 +150,107 @@ void main() {
       expect(clearedPgbl.capInCents, isNull);
       expect(clearedPgbl.deductibleInCents, 1500000);
       expect(clearedPgbl.surplusInCents, isNull);
+    },
+  );
+
+  test(
+    'annualSummaryProvider resolves active and soft-deleted dependents into '
+    'per-person education breakdowns',
+    () async {
+      final settingsDao = _FakeAppSettingsDao();
+      final expenseDao = _MockExpenseDao();
+      final dependentsDao = _MockDependentsDao();
+
+      final now = DateTime(year, 6, 15);
+      final depActive = Dependent(
+        id: 'dep-1',
+        name: 'Laura',
+        relationship: 'filho',
+        birthDate: DateTime(2017, 2, 10),
+        createdAt: DateTime(2025),
+      );
+      final depDeleted = Dependent(
+        id: 'dep-2',
+        name: 'Rafael',
+        relationship: 'filho',
+        birthDate: DateTime(2015, 9, 5),
+        createdAt: DateTime(2024),
+        deletedAt: DateTime(2025, 5),
+      );
+
+      final expenses = [
+        Expense(
+          id: 'edu-titular',
+          date: now,
+          category: DeductionCategory.educacao.name,
+          amountInCents: 400000,
+          description: 'Pós-graduação',
+          origem: 'MANUAL',
+          createdAt: now,
+        ),
+        Expense(
+          id: 'edu-laura',
+          date: now,
+          category: DeductionCategory.educacao.name,
+          amountInCents: 200000,
+          description: 'Escola Laura',
+          dependentId: depActive.id,
+          origem: 'MANUAL',
+          createdAt: now,
+        ),
+        Expense(
+          id: 'edu-rafael',
+          date: now,
+          category: DeductionCategory.educacao.name,
+          amountInCents: 150000,
+          description: 'Escola Rafael',
+          dependentId: depDeleted.id,
+          origem: 'MANUAL',
+          createdAt: now,
+        ),
+      ];
+
+      when(() => expenseDao.watchByYear(year)).thenAnswer(
+        (_) => Stream<List<Expense>>.value(expenses),
+      );
+      when(dependentsDao.watchActiveCount).thenAnswer(
+        (_) => Stream<int>.value(1),
+      );
+      when(dependentsDao.watchAllIncludingDeleted).thenAnswer(
+        (_) => Stream<List<Dependent>>.value([depActive, depDeleted]),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appSettingsDaoProvider.overrideWithValue(settingsDao),
+          expenseDaoProvider.overrideWithValue(expenseDao),
+          dependentsDaoProvider.overrideWithValue(dependentsDao),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(annualSummaryProvider(year), (_, _) {});
+      addTearDown(sub.close);
+
+      final summary = await _waitForSummary(
+        container,
+        year,
+        (s) => s.categories.any(
+          (c) =>
+              c.category == DeductionCategory.educacao &&
+              c.personBreakdowns.any((p) => p.personName == 'Laura'),
+        ),
+      );
+
+      final edu = summary.categories.firstWhere(
+        (c) => c.category == DeductionCategory.educacao,
+      );
+      expect(
+        edu.personBreakdowns.map((p) => p.displayLabel),
+        ['Titular', 'Laura', 'Rafael (removido)'],
+      );
+      expect(edu.deductibleInCents, 356150 + 200000 + 150000);
+      expect(edu.surplusInCents, 400000 - 356150);
     },
   );
 }

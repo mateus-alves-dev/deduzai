@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:deduzai/core/database/app_database.dart' as db;
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/category.dart';
@@ -7,6 +9,7 @@ import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/dependents/presentation/widgets/dependent_selector.dart';
 import 'package:deduzai/features/expense_entry/domain/cnpj_categorization_service.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
 import 'package:deduzai/features/expense_entry/presentation/providers/expense_form_provider.dart';
@@ -39,8 +42,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   late final TextEditingController _dateDisplayController;
 
   DeductionCategory? _selectedCategory;
+  String? _selectedDependentId;
   late DateTime _selectedDate;
-  db.Expense? _existingExpense;
+  late db.Expense _existingExpense;
   bool _initialized = false;
   bool _isSaving = false;
   bool _showCategoryError = false;
@@ -94,13 +98,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     _descriptionController.text = expense.description;
     _beneficiarioController.text = expense.beneficiario ?? '';
     _selectedCategory = DeductionCategory.values.byName(expense.category);
+    _selectedDependentId = expense.dependentId;
     _selectedDate = expense.date;
     _dateDisplayController.text = DateFormat('dd/MM/yyyy').format(expense.date);
     _existingExpense = expense;
     _cnpj = expense.cnpj;
     _initialized = true;
     // Attempt to lookup CNPJ for category + beneficiário suggestions
-    if (expense.cnpj != null) _tryCnpjLookup(expense.cnpj);
+    if (expense.cnpj != null) unawaited(_tryCnpjLookup(expense.cnpj));
   }
 
   Future<void> _tryCnpjLookup(String? cnpj) async {
@@ -169,7 +174,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         OcrStatus.success => null,
       };
     });
-    if (result.cnpj != null) _tryCnpjLookup(result.cnpj);
+    if (result.cnpj != null) unawaited(_tryCnpjLookup(result.cnpj));
   }
 
   String? _validateAmount(String? value) {
@@ -278,6 +283,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           dayOfMonth: dayOfMonth,
           beneficiario: _beneficiarioController.text.trim().nullIfEmpty,
           cnpj: _cnpj,
+          dependentId: _selectedDependentId,
         );
 
         final template = await ref
@@ -302,18 +308,20 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             description: _descriptionController.text.trim(),
             beneficiario: _beneficiarioController.text.trim().nullIfEmpty,
             cnpj: _cnpj,
+            dependentId: _selectedDependentId,
             origem: isOcr ? ExpenseOrigem.ocr : ExpenseOrigem.manual,
             imagePath: _ocrResult?.imagePath,
           );
         } else {
           await service.updateExpense(
-            existing: _existingExpense!,
+            existing: _existingExpense,
             date: _selectedDate,
             category: _selectedCategory!,
             amountInCents: amountInCents,
             description: _descriptionController.text.trim(),
             beneficiario: _beneficiarioController.text.trim().nullIfEmpty,
             cnpj: _cnpj,
+            dependentId: _selectedDependentId,
           );
         }
       }
@@ -392,7 +400,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         appBar: const DeduzaiAppBar(title: 'Erro'),
         body: Center(child: Text('Erro ao carregar gasto: $e')),
       ),
-      data: (_) => _buildForm(context),
+      data: (expense) {
+        if (expense != null && !_initialized) {
+          _populateFromExpense(expense);
+        }
+        return _buildForm(context);
+      },
     );
   }
 
@@ -493,6 +506,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         ],
                       ),
                     ],
+                    DependentSelector(
+                      selectedDependentId: _selectedDependentId,
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
+                      onChanged: (id) =>
+                          setState(() => _selectedDependentId = id),
+                    ),
                     const SizedBox(height: AppSpacing.md),
 
                     // Data
@@ -687,7 +706,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             leading: const Icon(Icons.calendar_month_outlined),
             title: const Text('Mês de referência'),
             subtitle: Text(
-              '${DateFormat('dd/MM', 'pt_BR').format(_selectedDate)} — vencimento anual nesta data',
+              '${DateFormat('dd/MM', 'pt_BR').format(_selectedDate)} — '
+              'vencimento anual nesta data',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: _pickDate,

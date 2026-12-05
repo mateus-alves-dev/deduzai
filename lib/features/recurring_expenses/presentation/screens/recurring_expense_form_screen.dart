@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:deduzai/core/database/app_database.dart' as db;
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/recurrence_frequency.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
+import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/dependents/presentation/widgets/dependent_selector.dart';
 import 'package:deduzai/features/expense_entry/presentation/widgets/category_selector.dart';
 import 'package:deduzai/features/recurring_expenses/domain/recurring_expense_service.dart';
-import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +39,7 @@ class _RecurringExpenseFormScreenState
   late final TextEditingController _dayController;
 
   DeductionCategory? _selectedCategory;
+  String? _selectedDependentId;
   RecurrenceFrequency _frequency = RecurrenceFrequency.mensal;
   DateTime _referenceDate = DateTime.now();
   bool _isActive = true;
@@ -60,7 +64,7 @@ class _RecurringExpenseFormScreenState
     super.didChangeDependencies();
     if (!_initialized && widget.recurringId != null) {
       _initialized = true;
-      _loadExisting();
+      unawaited(_loadExisting());
     } else if (!_initialized) {
       _initialized = true;
     }
@@ -78,6 +82,7 @@ class _RecurringExpenseFormScreenState
       _descriptionController.text = existing.description;
       _beneficiarioController.text = existing.beneficiario ?? '';
       _selectedCategory = DeductionCategory.values.byName(existing.category);
+      _selectedDependentId = existing.dependentId;
       _frequency = RecurrenceFrequency.fromValue(existing.frequency);
       _referenceDate = existing.referenceDate;
       _isActive = existing.isActive;
@@ -160,6 +165,7 @@ class _RecurringExpenseFormScreenState
           dayOfMonth: dayOfMonth,
           beneficiario: beneficiario,
           cnpj: _existing!.cnpj,
+          dependentId: _selectedDependentId,
           isActive: _isActive,
         );
       } else {
@@ -171,6 +177,7 @@ class _RecurringExpenseFormScreenState
           referenceDate: _referenceDate,
           dayOfMonth: dayOfMonth,
           beneficiario: beneficiario,
+          dependentId: _selectedDependentId,
         );
       }
 
@@ -249,6 +256,11 @@ class _RecurringExpenseFormScreenState
               }),
               showError: _showCategoryError,
             ),
+            DependentSelector(
+              selectedDependentId: _selectedDependentId,
+              padding: const EdgeInsets.only(top: AppSpacing.md),
+              onChanged: (id) => setState(() => _selectedDependentId = id),
+            ),
             const SizedBox(height: AppSpacing.lg),
 
             // Frequency
@@ -280,7 +292,8 @@ class _RecurringExpenseFormScreenState
                 leading: const Icon(Icons.calendar_month_outlined),
                 title: const Text('Data de referência'),
                 subtitle: Text(
-                  '${DateFormat('dd/MM', 'pt_BR').format(_referenceDate)} (dia e mês para vencimento anual)',
+                  '${DateFormat('dd/MM', 'pt_BR').format(_referenceDate)} '
+                  '(dia e mês para vencimento anual)',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _pickReferenceDate,

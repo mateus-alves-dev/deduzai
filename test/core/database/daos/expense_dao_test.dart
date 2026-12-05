@@ -25,6 +25,7 @@ void main() {
     String? cnpj,
     String? receiptPath,
     String? origem,
+    String? dependentId,
   }) {
     final now = date ?? DateTime(2025, 6, 15);
     return ExpensesCompanion.insert(
@@ -35,6 +36,7 @@ void main() {
       description: description,
       beneficiario: Value(beneficiario),
       cnpj: Value(cnpj),
+      dependentId: Value(dependentId),
       receiptPath: Value(receiptPath),
       origem: origem != null ? Value(origem) : const Value.absent(),
       createdAt: now,
@@ -221,6 +223,40 @@ void main() {
 
       expect(await db.expenseDao.countExpensesInMonth(2025, 5), 2);
     });
+
+    test(
+      'persists dependentId and countByDependentId counts only non-deleted '
+      'expenses linked to that dependent',
+      () async {
+        expect(await db.expenseDao.countByDependentId('dep-1'), 0);
+
+        await db.expenseDao.insertExpense(
+          makeExpense(id: 'e-titular'),
+        );
+        await db.expenseDao.insertExpense(
+          makeExpense(id: 'e-dep1-a', dependentId: 'dep-1'),
+        );
+        await db.expenseDao.insertExpense(
+          makeExpense(id: 'e-dep1-b', dependentId: 'dep-1'),
+        );
+        await db.expenseDao.insertExpense(
+          makeExpense(id: 'e-dep1-del', dependentId: 'dep-1'),
+        );
+        await db.expenseDao.insertExpense(
+          makeExpense(id: 'e-dep2', dependentId: 'dep-2'),
+        );
+        await db.expenseDao.softDelete('e-dep1-del');
+
+        final loaded = await db.expenseDao.watchById('e-dep1-a').first;
+        expect(loaded?.dependentId, 'dep-1');
+        final titular = await db.expenseDao.watchById('e-titular').first;
+        expect(titular?.dependentId, isNull);
+
+        expect(await db.expenseDao.countByDependentId('dep-1'), 2);
+        expect(await db.expenseDao.countByDependentId('dep-2'), 1);
+        expect(await db.expenseDao.countByDependentId('dep-none'), 0);
+      },
+    );
 
     group('searchFiltered', () {
       setUp(() async {

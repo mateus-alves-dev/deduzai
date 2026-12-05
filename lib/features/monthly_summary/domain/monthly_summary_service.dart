@@ -49,9 +49,18 @@ class MonthlySummaryService {
     required List<Expense> yearToDateExpenses,
     required int year,
     required int month,
+    Map<String, Dependent> dependentsById = const {},
   }) {
-    final monthlySummary = _annualService.computeSync(monthExpenses, year);
-    final ytdSummary = _annualService.computeSync(yearToDateExpenses, year);
+    final monthlySummary = _annualService.computeSync(
+      monthExpenses,
+      year,
+      dependentsById: dependentsById,
+    );
+    final ytdSummary = _annualService.computeSync(
+      yearToDateExpenses,
+      year,
+      dependentsById: dependentsById,
+    );
 
     final currentTotal = monthExpenses.fold(0, (s, e) => s + e.amountInCents);
     final prevTotal = prevMonthExpenses.fold(0, (s, e) => s + e.amountInCents);

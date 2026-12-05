@@ -94,6 +94,7 @@ class RecurringExpenseService {
     int? dayOfMonth,
     String? beneficiario,
     String? cnpj,
+    String? dependentId,
   }) async {
     final id = _uuid.v4();
     final now = _clock();
@@ -110,6 +111,7 @@ class RecurringExpenseService {
         dayOfMonth: Value(dayOfMonth),
         beneficiario: Value(beneficiario),
         cnpj: Value(cnpj),
+        dependentId: Value(dependentId),
         createdAt: now,
       ),
     );
@@ -127,6 +129,7 @@ class RecurringExpenseService {
     int? dayOfMonth,
     String? beneficiario,
     String? cnpj,
+    String? dependentId,
   }) async {
     await _dao.updateRecurringExpense(
       db.RecurringExpensesCompanion(
@@ -140,6 +143,7 @@ class RecurringExpenseService {
         dayOfMonth: Value(dayOfMonth),
         beneficiario: Value(beneficiario),
         cnpj: Value(cnpj),
+        dependentId: Value(dependentId),
         isActive: Value(isActive),
         createdAt: Value(existing.createdAt),
         updatedAt: Value(_clock()),
@@ -160,6 +164,7 @@ class RecurringExpenseService {
       description: template.description,
       beneficiario: template.beneficiario,
       cnpj: template.cnpj,
+      dependentId: template.dependentId,
       origem: ExpenseOrigem.recorrente,
     );
 

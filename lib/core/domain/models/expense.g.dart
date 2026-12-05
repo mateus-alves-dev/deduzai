@@ -17,6 +17,7 @@ _Expense _$ExpenseFromJson(Map<String, dynamic> json) => _Expense(
   receiptPath: json['receiptPath'] as String?,
   beneficiario: json['beneficiario'] as String?,
   cnpj: json['cnpj'] as String?,
+  dependentId: json['dependentId'] as String?,
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
@@ -36,6 +37,7 @@ Map<String, dynamic> _$ExpenseToJson(_Expense instance) => <String, dynamic>{
   'receiptPath': instance.receiptPath,
   'beneficiario': instance.beneficiario,
   'cnpj': instance.cnpj,
+  'dependentId': instance.dependentId,
   'updatedAt': instance.updatedAt?.toIso8601String(),
   'deletedAt': instance.deletedAt?.toIso8601String(),
 };

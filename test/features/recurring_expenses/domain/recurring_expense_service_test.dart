@@ -301,5 +301,61 @@ void main() {
       await service.deleteTemplate(id);
       expect(await db.recurringExpenseDao.getById(id), isNull);
     });
+
+    test(
+      'propagates dependentId to generated occurrences and preserves '
+      'historical attribution when template is updated',
+      () async {
+        final id = await service.createTemplate(
+          description: 'Mensalidade escolar',
+          amountInCents: 110000,
+          category: DeductionCategory.educacao,
+          frequency: RecurrenceFrequency.mensal,
+          referenceDate: DateTime(2025, 3, 10),
+          dayOfMonth: 10,
+          dependentId: 'dep-1',
+        );
+
+        final template = (await db.recurringExpenseDao.getById(id))!;
+        expect(template.dependentId, 'dep-1');
+
+        // Register first occurrence — inherits dep-1.
+        await service.registerOccurrence(
+          template,
+          forDate: DateTime(2025, 3, 10),
+        );
+
+        // Update template attribution to dep-2.
+        final afterFirst = (await db.recurringExpenseDao.getById(id))!;
+        await service.updateTemplate(
+          existing: afterFirst,
+          description: afterFirst.description,
+          amountInCents: afterFirst.amountInCents,
+          category: DeductionCategory.educacao,
+          frequency: RecurrenceFrequency.mensal,
+          referenceDate: afterFirst.referenceDate,
+          dayOfMonth: afterFirst.dayOfMonth,
+          isActive: afterFirst.isActive,
+          dependentId: 'dep-2',
+        );
+
+        // Register second occurrence — inherits dep-2.
+        final updatedTemplate = (await db.recurringExpenseDao.getById(id))!;
+        expect(updatedTemplate.dependentId, 'dep-2');
+        await service.registerOccurrence(
+          updatedTemplate,
+          forDate: DateTime(2025, 4, 10),
+        );
+
+        final expenses = await db.expenseDao.getAll();
+        expenses.sort((a, b) => a.date.compareTo(b.date));
+        expect(expenses, hasLength(2));
+        // Historical occurrence keeps dep-1; new occurrence uses dep-2.
+        expect(expenses[0].date, DateTime(2025, 3, 10));
+        expect(expenses[0].dependentId, 'dep-1');
+        expect(expenses[1].date, DateTime(2025, 4, 10));
+        expect(expenses[1].dependentId, 'dep-2');
+      },
+    );
   });
 }

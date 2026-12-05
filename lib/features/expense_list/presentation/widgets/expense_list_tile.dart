@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
+import 'package:deduzai/features/dependents/presentation/widgets/dependent_badge.dart';
 import 'package:deduzai/features/expense_list/presentation/providers/expense_list_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,22 +66,34 @@ class ExpenseListTile extends ConsumerWidget {
                               style: AppTextStyles.titleMedium,
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            // Category pill
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: categoryColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                category.label,
-                                style: AppTextStyles.labelMedium.copyWith(
-                                  color: categoryColor,
+                            // Category pill (+ optional dependent badge)
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: categoryColor.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    category.label,
+                                    style: AppTextStyles.labelMedium.copyWith(
+                                      color: categoryColor,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                if (expense.dependentId != null)
+                                  DependentBadge(
+                                    dependentId: expense.dependentId!,
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             if (hasBeneficiario) ...[
@@ -146,18 +161,20 @@ class _ReceiptBadge extends ConsumerWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         if (hasReceipt) {
-          context.push('/expenses/$expenseId/receipt');
+          unawaited(context.push('/expenses/$expenseId/receipt'));
         } else {
-          showModalBottomSheet<void>(
-            context: context,
-            builder: (_) => SafeArea(
-              child: ListTile(
-                leading: const Icon(Icons.add_a_photo_outlined),
-                title: const Text('Adicionar comprovante agora'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  context.push('/expenses/$expenseId/receipt');
-                },
+          unawaited(
+            showModalBottomSheet<void>(
+              context: context,
+              builder: (_) => SafeArea(
+                child: ListTile(
+                  leading: const Icon(Icons.add_a_photo_outlined),
+                  title: const Text('Adicionar comprovante agora'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    unawaited(context.push('/expenses/$expenseId/receipt'));
+                  },
+                ),
               ),
             ),
           );

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AppDatabase schema migrations', () {
-    test('upgrades v1 database to v11 preserving rows and adding schema',
+    test('upgrades v1 database to v12 preserving rows and adding schema',
         () async {
       final unixDate = DateTime(2024, 5, 10).millisecondsSinceEpoch ~/ 1000;
       final unixCreated = DateTime(2024, 5, 11).millisecondsSinceEpoch ~/ 1000;
@@ -58,12 +58,12 @@ void main() {
       // Trigger database open & migration.
       final expenses = await db.expenseDao.getAll();
 
-      // Verify schema upgraded to v11.
+      // Verify schema upgraded to v12.
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 11);
+      expect(versionRow.read<int>('user_version'), 12);
 
-      // Verify pre-existing v1 expense preserved with v2/v3 defaults.
+      // Verify pre-existing v1 expense preserved with v2/v3/v12 defaults.
       expect(expenses, hasLength(1));
       final exp = expenses.single;
       expect(exp.id, 'exp-v1');
@@ -73,6 +73,7 @@ void main() {
       expect(exp.origem, 'MANUAL');
       expect(exp.beneficiario, isNull);
       expect(exp.cnpj, isNull);
+      expect(exp.dependentId, isNull);
 
       // Verify pre-existing v1 receipt preserved with v3 nullable columns.
       final receipt = await db.receiptDao.findById('rec-v1');
@@ -162,7 +163,7 @@ void main() {
       );
       expect(await db.dependentsDao.getActiveCount(), 1);
 
-      // v10: verify all 4 indexes exist in sqlite_master.
+      // v10 & v12: verify all 5 indexes exist in sqlite_master.
       final indexRows = await db.customSelect(
         "SELECT name FROM sqlite_master WHERE type = 'index'",
       ).get();
@@ -174,11 +175,12 @@ void main() {
           'idx_expenses_deleted_at',
           'idx_expenses_category',
           'idx_receipts_expense_id',
+          'idx_expenses_dependent_id',
         ]),
       );
     });
 
-    test('upgrades intermediate v9 database to v11 idempotently', () async {
+    test('upgrades intermediate v9 database to v12 idempotently', () async {
       final unixDate = DateTime(2025, 1, 15).millisecondsSinceEpoch ~/ 1000;
 
       final db = AppDatabase.forTesting(
@@ -280,9 +282,9 @@ void main() {
 
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 11);
+      expect(versionRow.read<int>('user_version'), 12);
 
-      // Verify v10 indexes created cleanly.
+      // Verify v10 & v12 indexes created cleanly.
       final indexRows = await db.customSelect(
         "SELECT name FROM sqlite_master WHERE type = 'index'",
       ).get();
@@ -294,6 +296,7 @@ void main() {
           'idx_expenses_deleted_at',
           'idx_expenses_category',
           'idx_receipts_expense_id',
+          'idx_expenses_dependent_id',
         ]),
       );
 
@@ -310,7 +313,7 @@ void main() {
       expect(await db.dependentsDao.getActiveCount(), 1);
     });
 
-    test('upgrades v4 database to v11 adding v6/v7 cnpj_preferences columns',
+    test('upgrades v4 database to v12 adding v6/v7 cnpj_preferences columns',
         () async {
       final unixDate = DateTime(2024, 9, 10).millisecondsSinceEpoch ~/ 1000;
 
@@ -372,7 +375,7 @@ void main() {
 
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 11);
+      expect(versionRow.read<int>('user_version'), 12);
 
       await db.cnpjPreferenceDao.upsert(
         '12345678000190',
@@ -384,5 +387,189 @@ void main() {
       expect(updated!.beneficiario, 'Hospital Central');
       expect(updated.cnaeDescricao, 'Atendimento hospitalar');
     });
+
+    test(
+      'upgrades v11 database to v12 preserving rows with null dependentId '
+      'and supporting linked expenses',
+      () async {
+        final unixDate = DateTime(2025, 3, 15).millisecondsSinceEpoch ~/ 1000;
+        final unixBirth = DateTime(2016, 7, 10).millisecondsSinceEpoch ~/ 1000;
+
+        final db = AppDatabase.forTesting(
+          NativeDatabase.memory(
+            setup: (rawDb) {
+              rawDb
+                ..execute('''
+                  CREATE TABLE expenses (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    date INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    amount_in_cents INTEGER NOT NULL,
+                    description TEXT NOT NULL,
+                    receipt_path TEXT,
+                    beneficiario TEXT,
+                    cnpj TEXT,
+                    origem TEXT NOT NULL DEFAULT 'MANUAL',
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER,
+                    deleted_at INTEGER
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE receipts (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    expense_id TEXT NOT NULL REFERENCES expenses (id),
+                    local_path TEXT NOT NULL,
+                    mime_type TEXT,
+                    tamanho_bytes INTEGER,
+                    ocr_status TEXT,
+                    created_at INTEGER NOT NULL
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE cnpj_preferences (
+                    cnpj TEXT NOT NULL PRIMARY KEY,
+                    category TEXT NOT NULL,
+                    beneficiario TEXT,
+                    cnae_descricao TEXT,
+                    updated_at INTEGER NOT NULL
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE app_settings (
+                    key TEXT NOT NULL PRIMARY KEY,
+                    value TEXT NOT NULL
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE recurring_expenses (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    description TEXT NOT NULL,
+                    amount_in_cents INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    frequency TEXT NOT NULL,
+                    day_of_month INTEGER,
+                    reference_date INTEGER NOT NULL,
+                    next_due_date INTEGER NOT NULL,
+                    beneficiario TEXT,
+                    cnpj TEXT,
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER,
+                    deleted_at INTEGER
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE filter_favorites (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    nome TEXT NOT NULL,
+                    categorias TEXT,
+                    data_inicio INTEGER,
+                    data_fim INTEGER,
+                    valor_min INTEGER,
+                    valor_max INTEGER,
+                    com_comprovante INTEGER,
+                    criado_em INTEGER NOT NULL,
+                    atualizado_em INTEGER NOT NULL
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE dependents (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    relationship TEXT NOT NULL,
+                    birth_date INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER,
+                    deleted_at INTEGER
+                  )
+                ''')
+                ..execute(
+                  '''
+                  INSERT INTO dependents (id, name, relationship, birth_date, created_at)
+                  VALUES ('dep-v11', 'Lucas', 'filho', $unixBirth, $unixDate)
+                  ''',
+                )
+                ..execute(
+                  '''
+                  INSERT INTO expenses
+                    (id, date, category, amount_in_cents, description, created_at)
+                  VALUES
+                    ('exp-pre-v12', $unixDate, 'educacao', 150000, 'Faculdade', $unixDate)
+                  ''',
+                )
+                ..execute(
+                  '''
+                  INSERT INTO recurring_expenses
+                    (id, description, amount_in_cents, category, frequency, reference_date, next_due_date, created_at)
+                  VALUES
+                    ('rec-pre-v12', 'Escola', 80000, 'educacao', 'mensal', $unixDate, $unixDate, $unixDate)
+                  ''',
+                )
+                ..execute('PRAGMA user_version = 11');
+            },
+          ),
+        );
+        addTearDown(db.close);
+
+        // Trigger migration and verify version == 12.
+        final existingExpenses = await db.expenseDao.getAll();
+        final versionRow =
+            await db.customSelect('PRAGMA user_version').getSingle();
+        expect(versionRow.read<int>('user_version'), 12);
+
+        // Pre-existing expense and recurring template default to
+        // dependentId == null (Titular).
+        expect(existingExpenses, hasLength(1));
+        expect(existingExpenses.single.id, 'exp-pre-v12');
+        expect(existingExpenses.single.dependentId, isNull);
+
+        final existingRecurring =
+            await db.recurringExpenseDao.getById('rec-pre-v12');
+        expect(existingRecurring, isNotNull);
+        expect(existingRecurring!.dependentId, isNull);
+
+        // Verify idx_expenses_dependent_id index was created.
+        final indexRows = await db.customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'index'",
+        ).get();
+        final indexNames =
+            indexRows.map((r) => r.read<String>('name')).toSet();
+        expect(indexNames, contains('idx_expenses_dependent_id'));
+
+        // Verify inserting linked expense and recurring template works.
+        await db.expenseDao.insertExpense(
+          ExpensesCompanion.insert(
+            id: 'exp-linked',
+            date: DateTime(2025, 4, 10),
+            category: 'educacao',
+            amountInCents: 90000,
+            description: 'Mensalidade escolar',
+            dependentId: const Value('dep-v11'),
+            createdAt: DateTime(2025, 4, 10),
+          ),
+        );
+        await db.recurringExpenseDao.insertRecurringExpense(
+          RecurringExpensesCompanion.insert(
+            id: 'rec-linked',
+            description: 'Plano de Saúde Lucas',
+            amountInCents: 45000,
+            category: 'saude',
+            frequency: 'mensal',
+            referenceDate: DateTime(2025, 4),
+            nextDueDate: DateTime(2025, 5),
+            dependentId: const Value('dep-v11'),
+            createdAt: DateTime(2025, 4),
+          ),
+        );
+
+        final linkedExp = await db.expenseDao.watchById('exp-linked').first;
+        expect(linkedExp?.dependentId, 'dep-v11');
+        expect(await db.expenseDao.countByDependentId('dep-v11'), 1);
+
+        final linkedRec = await db.recurringExpenseDao.getById('rec-linked');
+        expect(linkedRec?.dependentId, 'dep-v11');
+      },
+    );
   });
 }

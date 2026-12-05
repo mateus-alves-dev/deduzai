@@ -7,7 +7,7 @@ part 'dependents_dao.g.dart';
 @DriftAccessor(tables: [Dependents])
 class DependentsDao extends DatabaseAccessor<AppDatabase>
     with _$DependentsDaoMixin {
-  DependentsDao(super.db);
+  DependentsDao(super.attachedDatabase);
 
   Stream<List<Dependent>> watchAll() =>
       (select(dependents)
@@ -17,6 +17,12 @@ class DependentsDao extends DatabaseAccessor<AppDatabase>
 
   Future<List<Dependent>> getAll() =>
       (select(dependents)..where((d) => d.deletedAt.isNull())).get();
+
+  Future<List<Dependent>> getAllIncludingDeleted() =>
+      (select(dependents)..orderBy([(d) => OrderingTerm.asc(d.name)])).get();
+
+  Stream<List<Dependent>> watchAllIncludingDeleted() =>
+      (select(dependents)..orderBy([(d) => OrderingTerm.asc(d.name)])).watch();
 
   Stream<int> watchActiveCount() {
     final countExpr = dependents.id.count();

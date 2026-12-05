@@ -146,4 +146,135 @@ void main() {
       expect(find.textContaining('teto de 12% do PGBL'), findsNothing);
     });
   });
+
+  group('CategorySummaryCard — Educação per-person breakdown', () {
+    const eduCap = 356150;
+
+    testWidgets(
+      'single-person Titular Educação card uses standard cap bar and omits '
+      'per-person breakdown',
+      (tester) async {
+        const summary = CategorySummary(
+          category: DeductionCategory.educacao,
+          totalInCents: 400000,
+          deductibleInCents: eduCap,
+          capInCents: eduCap,
+          surplusInCents: 400000 - eduCap,
+          count: 2,
+          expenses: [],
+          personBreakdowns: [
+            PersonCapSummary(
+              dependentId: null,
+              personName: 'Titular',
+              totalInCents: 400000,
+              deductibleInCents: eduCap,
+              capInCents: eduCap,
+              surplusInCents: 400000 - eduCap,
+              count: 2,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(buildCard(summary));
+
+        expect(find.text('Educação'), findsOneWidget);
+        expect(find.text('Detalhamento por pessoa'), findsNothing);
+        expect(find.textContaining('Teto individual:'), findsNothing);
+        expect(find.textContaining('Teto:'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(
+          find.textContaining('Teto atingido — excedente de'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'multi-person Educação card renders per-person rows with removed label, '
+      'individual cap, progress bars, and per-person surplus warning',
+      (tester) async {
+        const summary = CategorySummary(
+          category: DeductionCategory.educacao,
+          totalInCents: 850000,
+          deductibleInCents: eduCap + 100000 + 150000,
+          capInCents: eduCap * 3,
+          surplusInCents: 600000 - eduCap,
+          count: 4,
+          expenses: [],
+          personBreakdowns: [
+            PersonCapSummary(
+              dependentId: null,
+              personName: 'Titular',
+              totalInCents: 600000,
+              deductibleInCents: eduCap,
+              capInCents: eduCap,
+              surplusInCents: 600000 - eduCap,
+              count: 2,
+            ),
+            PersonCapSummary(
+              dependentId: 'dep-a',
+              personName: 'Ana',
+              totalInCents: 100000,
+              deductibleInCents: 100000,
+              capInCents: eduCap,
+              count: 1,
+            ),
+            PersonCapSummary(
+              dependentId: 'dep-old',
+              personName: 'Pedro',
+              totalInCents: 150000,
+              deductibleInCents: 150000,
+              capInCents: eduCap,
+              count: 1,
+              isDeleted: true,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(buildCard(summary));
+
+        expect(find.text('Detalhamento por pessoa'), findsOneWidget);
+        expect(find.text('Titular'), findsOneWidget);
+        expect(find.text('Ana'), findsOneWidget);
+        expect(find.text('Pedro (removido)'), findsOneWidget);
+        expect(find.textContaining('Teto individual:'), findsNWidgets(3));
+        expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
+        // Only Titular exceeded the individual cap -> 1 surplus warning.
+        expect(find.textContaining('Excedente de'), findsOneWidget);
+        expect(find.textContaining('2.438,50'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'single dependent-only Educação card renders per-person breakdown',
+      (tester) async {
+        const summary = CategorySummary(
+          category: DeductionCategory.educacao,
+          totalInCents: 200000,
+          deductibleInCents: 200000,
+          capInCents: eduCap,
+          count: 1,
+          expenses: [],
+          personBreakdowns: [
+            PersonCapSummary(
+              dependentId: 'dep-a',
+              personName: 'Lucas',
+              totalInCents: 200000,
+              deductibleInCents: 200000,
+              capInCents: eduCap,
+              count: 1,
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(buildCard(summary));
+
+        expect(find.text('Detalhamento por pessoa'), findsOneWidget);
+        expect(find.text('Lucas'), findsOneWidget);
+        expect(find.textContaining('Teto individual:'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(find.textContaining('Excedente de'), findsNothing);
+      },
+    );
+  });
 }
