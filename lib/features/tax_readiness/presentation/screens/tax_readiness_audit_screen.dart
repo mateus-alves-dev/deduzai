@@ -8,6 +8,7 @@ import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
 import 'package:deduzai/features/annual_summary/presentation/providers/annual_summary_provider.dart';
+import 'package:deduzai/features/growth/presentation/widgets/share_summary_card_sheet.dart';
 import 'package:deduzai/features/recurring_expenses/presentation/providers/recurring_expense_providers.dart';
 import 'package:deduzai/features/recurring_expenses/presentation/widgets/recurring_registration_sheet.dart';
 import 'package:deduzai/features/search/presentation/providers/search_providers.dart';
@@ -96,6 +97,9 @@ class _AuditChecklistBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canShareAchievement =
+        report.evaluatedExpenseCount > 0 && report.score >= 80;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -104,7 +108,17 @@ class _AuditChecklistBody extends StatelessWidget {
         AppSpacing.lg,
       ),
       children: [
-        _ScoreHeaderCard(report: report),
+        _ScoreHeaderCard(
+          report: report,
+          onShareAchievement: canShareAchievement
+              ? () => unawaited(
+                  ShareSummaryCardSheet.show(
+                    context,
+                    fiscalYear: report.fiscalYear,
+                  ),
+                )
+              : null,
+        ),
         const SizedBox(height: AppSpacing.md),
         _AuditSectionCard(
           title: 'Comprovantes',
@@ -219,9 +233,13 @@ class _AuditChecklistBody extends StatelessWidget {
 }
 
 class _ScoreHeaderCard extends StatelessWidget {
-  const _ScoreHeaderCard({required this.report});
+  const _ScoreHeaderCard({
+    required this.report,
+    this.onShareAchievement,
+  });
 
   final TaxReadinessReport report;
+  final VoidCallback? onShareAchievement;
 
   @override
   Widget build(BuildContext context) {
@@ -296,6 +314,14 @@ class _ScoreHeaderCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (onShareAchievement != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton.tonalIcon(
+                onPressed: onShareAchievement,
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: const Text('Compartilhar conquista'),
+              ),
+            ],
           ],
         ),
       ),

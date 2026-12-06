@@ -17,6 +17,7 @@ import 'package:deduzai/features/annual_summary/presentation/widgets/hero_summar
 import 'package:deduzai/features/annual_summary/presentation/widgets/refund_simulation_card.dart';
 import 'package:deduzai/features/annual_summary/presentation/widgets/year_selector.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependents_section.dart';
+import 'package:deduzai/features/growth/presentation/widgets/share_summary_card_sheet.dart';
 import 'package:deduzai/features/monthly_summary/presentation/screens/monthly_summary_screen.dart';
 import 'package:deduzai/features/tax_readiness/presentation/providers/tax_readiness_providers.dart';
 import 'package:deduzai/features/tax_readiness/presentation/widgets/tax_readiness_card.dart';
@@ -97,6 +98,16 @@ class _AnnualSummaryScreenState extends ConsumerState<AnnualSummaryScreen>
         actions:
             _activeTab == 0 && exportSummary != null && !exportSummary.isEmpty
             ? [
+                IconButton(
+                  tooltip: 'Compartilhar resumo',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () => unawaited(
+                    ShareSummaryCardSheet.show(
+                      context,
+                      fiscalYear: exportSummary.fiscalYear,
+                    ),
+                  ),
+                ),
                 ExportIconButton(
                   tooltip: 'Exportar',
                   loading: activeExport == ExportScope.annual,

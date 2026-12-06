@@ -5,9 +5,11 @@ import 'package:deduzai/core/diagnostics/diagnostic_log_service.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/annual_summary/presentation/providers/export_controller.dart';
 import 'package:deduzai/features/auth/data/biometric_auth_service.dart';
 import 'package:deduzai/features/auth/presentation/providers/app_lock_controller.dart';
 import 'package:deduzai/features/backup/presentation/providers/backup_providers.dart';
+import 'package:deduzai/features/growth/presentation/providers/growth_providers.dart';
 import 'package:deduzai/features/notifications/data/notification_service.dart';
 import 'package:deduzai/features/notifications/domain/notification_scheduler.dart';
 import 'package:deduzai/features/notifications/presentation/providers/notification_providers.dart';
@@ -432,6 +434,27 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+          const _SectionHeader('Compartilhar'),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Builder(
+              builder: (tileContext) => ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('Indicar o DeduzAí'),
+                subtitle: const Text(
+                  'Convide amigos e familiares para organizar o IR',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                onTap: () => _shareAppInvite(tileContext, ref),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           const _SectionHeader('Suporte'),
           Card(
             margin: EdgeInsets.zero,
@@ -486,6 +509,28 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _shareAppInvite(
+    BuildContext tileContext,
+    WidgetRef ref,
+  ) async {
+    final messenger = ScaffoldMessenger.of(tileContext);
+    final shareOrigin = exportShareOrigin(tileContext);
+    try {
+      await ref
+          .read(growthShareControllerProvider.notifier)
+          .shareInvite(shareOrigin: shareOrigin);
+    } on Object {
+      if (!tileContext.mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível abrir o compartilhamento. Tente novamente.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _confirmAndEraseAllData(
