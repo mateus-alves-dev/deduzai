@@ -6,6 +6,7 @@ import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:deduzai/core/theme/category_utils.dart';
+import 'package:deduzai/features/accountant_sync/presentation/widgets/expense_review_badge.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependent_badge.dart';
 import 'package:deduzai/features/expense_list/presentation/providers/expense_list_provider.dart';
 import 'package:flutter/material.dart';
@@ -122,6 +123,7 @@ class ExpenseListTile extends ConsumerWidget {
                       _ReceiptBadge(expenseId: expense.id),
                       if (expense.dependentId != null)
                         DependentBadge(dependentId: expense.dependentId!),
+                      ExpenseReviewBadge(expenseId: expense.id),
                     ],
                   ),
                 ],

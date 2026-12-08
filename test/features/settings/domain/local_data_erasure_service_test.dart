@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/tables/accountant_link_state_table.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
+import 'package:deduzai/core/database/tables/expense_reviews_table.dart';
 import 'package:deduzai/core/domain/models/fiscal_year_tax_config.dart';
 import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/features/backup/domain/backup_service.dart';
@@ -28,6 +30,8 @@ void main() {
     when(() => notificationService.cancelMonthlyReminder())
         .thenAnswer((_) async {});
     when(() => notificationService.cancelIrSeasonReminder())
+        .thenAnswer((_) async {});
+    when(() => notificationService.cancelPriorMonthFollowup())
         .thenAnswer((_) async {});
 
     docsDir = await Directory.systemTemp.createTemp('deduzai_erase_docs_');
@@ -159,6 +163,39 @@ void main() {
           updatedAt: now,
         ),
       );
+      await db.monthlyCheckinDao.upsertCheckin(
+        year: 2026,
+        month: 4,
+        outcome: 'completed',
+        now: now,
+      );
+      await db.accountantLinkDao.upsertState(
+        AccountantLinkStateCompanion.insert(
+          id: const Value(1),
+          clientUid: const Value('client-1'),
+          activeAccountantId: const Value('acc-1'),
+          accountantName: const Value('Contador Exemplo'),
+          accountantCrc: const Value('CRC-SP 123456/O-0'),
+          inviteCode: const Value('CONT123'),
+          consentVersion: const Value('2026-01'),
+          consentAcceptedAt: Value(now),
+          linkedAt: Value(now),
+          status: const Value(AccountantLinkStatusValues.linked),
+        ),
+      );
+      await db.syncOutboxDao.enqueueCoalesced(
+        entityType: 'expense',
+        entityId: 'exp-1',
+        operation: 'upsert',
+        payloadJson: '{"amountInCents":35000}',
+        now: now,
+      );
+      await db.expenseReviewDao.upsertReview(
+        expenseId: 'exp-1',
+        accountantId: 'acc-1',
+        status: ExpenseReviewStatusValues.approved,
+        reviewedAt: now,
+      );
       await db.appSettingsDao.setValue(
         AppSettingsKeys.onboardingCompleted,
         'true',
@@ -178,6 +215,7 @@ void main() {
       // Verify notifications cancelled.
       verify(() => notificationService.cancelMonthlyReminder()).called(1);
       verify(() => notificationService.cancelIrSeasonReminder()).called(1);
+      verify(() => notificationService.cancelPriorMonthFollowup()).called(1);
 
       // Verify every user table is empty.
       expect(await db.select(db.expenses).get(), isEmpty);
@@ -186,6 +224,10 @@ void main() {
       expect(await db.select(db.recurringExpenses).get(), isEmpty);
       expect(await db.select(db.filterFavorites).get(), isEmpty);
       expect(await db.select(db.cnpjPreferences).get(), isEmpty);
+      expect(await db.select(db.monthlyCheckins).get(), isEmpty);
+      expect(await db.select(db.expenseReviews).get(), isEmpty);
+      expect(await db.select(db.syncOutbox).get(), isEmpty);
+      expect(await db.select(db.accountantLinkState).get(), isEmpty);
       expect(await db.select(db.appSettings).get(), isEmpty);
 
       // Verify stored receipt files and staging directories are removed.

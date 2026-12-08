@@ -18,6 +18,7 @@ import 'package:deduzai/features/annual_summary/presentation/widgets/refund_simu
 import 'package:deduzai/features/annual_summary/presentation/widgets/year_selector.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependents_section.dart';
 import 'package:deduzai/features/growth/presentation/widgets/share_summary_card_sheet.dart';
+import 'package:deduzai/features/monthly_checkin/presentation/widgets/annual_checkin_calendar_card.dart';
 import 'package:deduzai/features/monthly_summary/presentation/screens/monthly_summary_screen.dart';
 import 'package:deduzai/features/tax_readiness/presentation/providers/tax_readiness_providers.dart';
 import 'package:deduzai/features/tax_readiness/presentation/widgets/tax_readiness_card.dart';
@@ -248,6 +249,7 @@ class _SummaryBody extends StatelessWidget {
       children: [
         HeroSummaryHeader(summary: summary, currency: currency),
         TaxReadinessCard(fiscalYear: summary.fiscalYear),
+        AnnualCheckinCalendarCard(fiscalYear: summary.fiscalYear),
         DependentsSection(fiscalYear: summary.fiscalYear),
         RefundSimulationCard(summary: summary),
         CategoryBreakdownBar(summary: summary),
@@ -361,13 +363,19 @@ class _EmptyState extends ConsumerWidget {
       ),
     );
 
-    if (!hasPendingRecurring) {
+    final canCheckinYear = year <= DateTime.now().year;
+    if (!hasPendingRecurring && !canCheckinYear) {
       return emptyBody;
     }
 
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: TaxReadinessCard(fiscalYear: year)),
+        if (hasPendingRecurring)
+          SliverToBoxAdapter(child: TaxReadinessCard(fiscalYear: year)),
+        if (canCheckinYear)
+          SliverToBoxAdapter(
+            child: AnnualCheckinCalendarCard(fiscalYear: year),
+          ),
         SliverFillRemaining(hasScrollBody: false, child: emptyBody),
       ],
     );

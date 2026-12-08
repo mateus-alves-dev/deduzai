@@ -355,3 +355,184 @@ final class DependentsDaoProvider
 }
 
 String _$dependentsDaoHash() => r'691484d2e87062d038aabedb0ece74a8ac2dea87';
+
+@ProviderFor(monthlyCheckinDao)
+final monthlyCheckinDaoProvider = MonthlyCheckinDaoProvider._();
+
+final class MonthlyCheckinDaoProvider
+    extends
+        $FunctionalProvider<
+          MonthlyCheckinDao,
+          MonthlyCheckinDao,
+          MonthlyCheckinDao
+        >
+    with $Provider<MonthlyCheckinDao> {
+  MonthlyCheckinDaoProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'monthlyCheckinDaoProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$monthlyCheckinDaoHash();
+
+  @$internal
+  @override
+  $ProviderElement<MonthlyCheckinDao> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  MonthlyCheckinDao create(Ref ref) {
+    return monthlyCheckinDao(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(MonthlyCheckinDao value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<MonthlyCheckinDao>(value),
+    );
+  }
+}
+
+String _$monthlyCheckinDaoHash() => r'1348c7af9942b42c4f8675b93c4ab64d5201a7d1';
+
+@ProviderFor(accountantLinkDao)
+final accountantLinkDaoProvider = AccountantLinkDaoProvider._();
+
+final class AccountantLinkDaoProvider
+    extends
+        $FunctionalProvider<
+          AccountantLinkDao,
+          AccountantLinkDao,
+          AccountantLinkDao
+        >
+    with $Provider<AccountantLinkDao> {
+  AccountantLinkDaoProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'accountantLinkDaoProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$accountantLinkDaoHash();
+
+  @$internal
+  @override
+  $ProviderElement<AccountantLinkDao> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AccountantLinkDao create(Ref ref) {
+    return accountantLinkDao(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AccountantLinkDao value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AccountantLinkDao>(value),
+    );
+  }
+}
+
+String _$accountantLinkDaoHash() => r'd5af1df2795f73d7363b133fd0b866b975ad0a78';
+
+@ProviderFor(syncOutboxDao)
+final syncOutboxDaoProvider = SyncOutboxDaoProvider._();
+
+final class SyncOutboxDaoProvider
+    extends $FunctionalProvider<SyncOutboxDao, SyncOutboxDao, SyncOutboxDao>
+    with $Provider<SyncOutboxDao> {
+  SyncOutboxDaoProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'syncOutboxDaoProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$syncOutboxDaoHash();
+
+  @$internal
+  @override
+  $ProviderElement<SyncOutboxDao> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SyncOutboxDao create(Ref ref) {
+    return syncOutboxDao(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SyncOutboxDao value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SyncOutboxDao>(value),
+    );
+  }
+}
+
+String _$syncOutboxDaoHash() => r'ea7e15a6d541abe4e49c5d6c55fcf8e59ac3475d';
+
+@ProviderFor(expenseReviewDao)
+final expenseReviewDaoProvider = ExpenseReviewDaoProvider._();
+
+final class ExpenseReviewDaoProvider
+    extends
+        $FunctionalProvider<
+          ExpenseReviewDao,
+          ExpenseReviewDao,
+          ExpenseReviewDao
+        >
+    with $Provider<ExpenseReviewDao> {
+  ExpenseReviewDaoProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'expenseReviewDaoProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$expenseReviewDaoHash();
+
+  @$internal
+  @override
+  $ProviderElement<ExpenseReviewDao> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ExpenseReviewDao create(Ref ref) {
+    return expenseReviewDao(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ExpenseReviewDao value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ExpenseReviewDao>(value),
+    );
+  }
+}
+
+String _$expenseReviewDaoHash() => r'ba3cf946330cb240033e9ecf3c1024089c7b0868';

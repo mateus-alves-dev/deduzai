@@ -247,7 +247,8 @@
     <section class="header-section">
       <h1>Suporte e Perguntas Frequentes</h1>
       <p class="subtitle">
-        Tire suas dúvidas sobre o DeduzAí, backups locais, privacidade e contato com o suporte.
+        Tire suas dúvidas sobre o DeduzAí, backups locais, vínculo opcional com contador,
+        exclusão de conta na nuvem, privacidade (LGPD) e contato com o suporte.
       </p>
     </section>
 
@@ -270,21 +271,70 @@
       <details open>
         <summary>Onde meus dados e comprovantes ficam armazenados?</summary>
         <p>
-          Todos os seus dados — despesas, imagens e PDFs de comprovantes, dependentes,
-          despesas recorrentes e preferências — são armazenados localmente no seu próprio
-          dispositivo. O DeduzAí não cria conta de usuário nem envia seus arquivos para
-          servidores na nuvem.
+          Por padrão, todos os seus dados — despesas, imagens e PDFs de comprovantes,
+          dependentes, despesas recorrentes e preferências — são armazenados localmente no
+          seu próprio dispositivo (100% offline), sem criação de conta de usuário nem
+          sincronização em nuvem.
+        </p>
+        <p>
+          A sincronização em nuvem ocorre <strong>somente</strong> se você optar por
+          vincular um contador em <strong>Configurações &gt; Meu Contador</strong> por código
+          de convite ou QR Code, autenticar-se (Google, Iniciar sessão com a Apple no iOS
+          ou e-mail) e aceitar o consentimento expresso da LGPD para compartilhamento de
+          comprovantes (incluindo dados pessoais sensíveis de saúde). Nesse modo híbrido,
+          os dados compartilhados são armazenados na infraestrutura Firebase na região
+          <code>southamerica-east1</code> (São Paulo, Brasil), onde o
+          <strong>Contador</strong> atua como <strong>Controlador</strong> e o
+          <strong>DeduzAí</strong> atua como <strong>Operador</strong>.
+        </p>
+      </details>
+
+      <details open id="exclusao-conta-nuvem">
+        <summary>Como excluir minha conta na nuvem e dados sincronizados (Excluir conta na nuvem)?</summary>
+        <p>
+          Se você vinculou sua área de trabalho a um contador e deseja encerrar
+          definitivamente sua conta na nuvem:
+        </p>
+        <p>
+          1. Abra o aplicativo e acesse <strong>Configurações &gt; Dados &gt; Excluir conta na nuvem</strong>
+          (ou abra a mesma opção dentro de <strong>Configurações &gt; Meu Contador</strong>).<br>
+          2. Leia o resumo da operação e conclua a confirmação em duas etapas.<br>
+          3. Caso sua sessão de login seja antiga, o provedor (Google, Apple ou e-mail)
+          poderá solicitar uma reautenticação recente para validar sua identidade.<br>
+          4. Após a confirmação, o acesso do contador é revogado, sua conta de autenticação
+          e todos os documentos e comprovantes sincronizados em
+          <code>southamerica-east1</code> são removidos permanentemente, e você escolhe se
+          deseja manter seus registros offline no aparelho ou apagá-los também localmente.
+        </p>
+        <p>
+          Caso não tenha mais acesso ao dispositivo e precise solicitar a remoção ou tirar
+          dúvidas, escreva para
+          <a href="mailto:suporte@deduzai.app">suporte@deduzai.app</a>.
+        </p>
+      </details>
+
+      <details>
+        <summary>Como desconectar meu contador sem perder os dados do celular (Desconectar contador)?</summary>
+        <p>
+          Acesse <strong>Configurações &gt; Meu Contador</strong> e toque em
+          <strong>Desconectar contador</strong>. Após confirmar, o aplicativo interrompe a
+          sincronização e revoga imediatamente o acesso do contador aos dados na nuvem,
+          mantendo 100% das suas despesas, comprovantes e dependentes salvos offline no
+          aparelho.
         </p>
       </details>
 
       <details>
         <summary>O DeduzAí precisa de conexão com a internet?</summary>
         <p>
-          O aplicativo funciona localmente para registrar despesas, anexar comprovantes,
-          consultar resumos e gerar backups. A única requisição externa realizada é a
-          consulta opcional via HTTPS à BrasilAPI (<code>brasilapi.com.br</code>) para
-          buscar dados públicos do prestador a partir dos 14 dígitos do CNPJ e sugerir a
-          categoria da despesa. Veja detalhes na nossa
+          Para o uso padrão, o aplicativo funciona localmente para registrar despesas,
+          anexar comprovantes, consultar resumos e gerar backups. Sem vínculo com contador,
+          a única requisição externa opcional é a consulta via HTTPS à BrasilAPI
+          (<code>brasilapi.com.br</code>) para buscar dados públicos do prestador a partir
+          dos 14 dígitos do CNPJ e sugerir a categoria da despesa. Quando você vincula um
+          contador em <strong>Meu Contador</strong>, a conexão também é usada para
+          sincronizar seus registros e receber revisões na região
+          <code>southamerica-east1</code>. Veja todos os detalhes na nossa
           <a href="privacy.html">Política de Privacidade</a>.
         </p>
       </details>
@@ -301,13 +351,16 @@
       </details>
 
       <details>
-        <summary>Como apagar todos os meus dados do aplicativo?</summary>
+        <summary>Como apagar todos os meus dados do aplicativo (Apagar todos os dados)?</summary>
         <p>
           Acesse <strong>Configurações &gt; Dados &gt; Apagar todos os dados</strong>. Após
           a confirmação em duas etapas, o aplicativo remove permanentemente todas as
           despesas, comprovantes, dependentes, recorrências, filtros salvos, preferências e
-          notificações agendadas, retornando ao estado inicial. Recomendamos criar um backup
-          local antes de prosseguir.
+          notificações agendadas no dispositivo, retornando ao estado inicial. Se você
+          estiver vinculado a um contador, o aplicativo informa e oferece a escolha entre
+          excluir também a conta e os dados na nuvem ou limpar apenas o aparelho após
+          desconectar e encerrar a sessão. Recomendamos criar um backup local antes de
+          prosseguir.
         </p>
       </details>
 
@@ -335,8 +388,10 @@
         <p>
           Não. O DeduzAí é uma ferramenta de organização pessoal e não presta consultoria
           contábil, jurídica ou tributária, nem transmite declarações à Receita Federal.
-          Utilize os resumos e dossiês exportados como apoio ao preencher sua declaração
-          oficial ou ao compartilhá-los com seu contador.
+          Mesmo quando você opta por conectar seu contador e receber status de revisão
+          (como “Aprovado” ou “Precisa de ajuste”), a responsabilidade oficial pela
+          declaração perante a Receita Federal continua sendo do contribuinte. Utilize os
+          resumos, dossiês e revisões como apoio ao preencher sua declaração oficial.
         </p>
       </details>
     </section>

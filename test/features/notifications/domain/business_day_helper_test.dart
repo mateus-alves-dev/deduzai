@@ -79,4 +79,31 @@ void main() {
       );
     });
   });
+
+  group('BusinessDayHelper.firstBusinessDayOfMonth', () {
+    test('returns day 1 when month starts on a weekday', () {
+      // 2026-12-01 is Tuesday
+      expect(
+        BusinessDayHelper.firstBusinessDayOfMonth(2026, 12),
+        DateTime(2026, 12, 1, 8),
+      );
+      expect(
+        BusinessDayHelper.firstBusinessDayOfMonth(2026, 12, 20),
+        DateTime(2026, 12, 1, 20),
+      );
+    });
+
+    test('advances to Monday when month starts on Saturday or Sunday', () {
+      // 2026-08-01 is Saturday -> Monday 2026-08-03
+      expect(
+        BusinessDayHelper.firstBusinessDayOfMonth(2026, 8),
+        DateTime(2026, 8, 3, 8),
+      );
+      // 2026-11-01 is Sunday -> Monday 2026-11-02
+      expect(
+        BusinessDayHelper.firstBusinessDayOfMonth(2026, 11, 13),
+        DateTime(2026, 11, 2, 13),
+      );
+    });
+  });
 }

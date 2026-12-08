@@ -6,9 +6,14 @@ import 'package:flutter/material.dart';
 /// Step 1 of initial onboarding: introduces DeduzAí's tax-deduction value
 /// proposition and invites the user to begin setup.
 class OnboardingWelcomeStep extends StatelessWidget {
-  const OnboardingWelcomeStep({required this.onStart, super.key});
+  const OnboardingWelcomeStep({
+    required this.onStart,
+    this.onHasAccountantCode,
+    super.key,
+  });
 
   final VoidCallback onStart;
+  final VoidCallback? onHasAccountantCode;
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +57,16 @@ class OnboardingWelcomeStep extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          'Organize suas deduções do Imposto de Renda o ano todo',
+                          'Organize suas deduções do Imposto de Renda o ano '
+                          'todo',
                           style: AppTextStyles.headlineMedium.copyWith(
                             color: tokens.heroOnSurface,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Text(
-                          'Com o DeduzAí você registra gastos dedutíveis no dia a '
-                          'dia e chega na declaração com tudo pronto.',
+                          'Com o DeduzAí você registra gastos dedutíveis no '
+                          'dia a dia e chega na declaração com tudo pronto.',
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: tokens.heroMuted,
                           ),
@@ -101,6 +107,13 @@ class OnboardingWelcomeStep extends StatelessWidget {
             onPressed: onStart,
             child: const Text('Começar'),
           ),
+          if (onHasAccountantCode != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: onHasAccountantCode,
+              child: const Text('Tenho código de contador'),
+            ),
+          ],
         ],
       ),
     );

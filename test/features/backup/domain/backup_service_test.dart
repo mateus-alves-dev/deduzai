@@ -169,6 +169,14 @@ void main() {
       AppSettingsKeys.reminderFrequency,
       ReminderFrequency.weekly.name,
     );
+
+    // 8. Monthly check-ins
+    await db.monthlyCheckinDao.upsertCheckin(
+      year: 2026,
+      month: 5,
+      outcome: 'completed',
+      now: now,
+    );
   }
 
   group('BackupService.createBackup', () {
@@ -234,6 +242,10 @@ void main() {
         await snapshotDb.appSettingsDao.getValue(AppSettingsKeys.themeMode),
         'dark',
       );
+      final snapshotCheckin =
+          await snapshotDb.monthlyCheckinDao.getByMonth(2026, 5);
+      expect(snapshotCheckin, isNotNull);
+      expect(snapshotCheckin!.outcome, 'completed');
     });
 
     test('succeeds with empty database', () async {
@@ -486,6 +498,10 @@ void main() {
           await restoredDb!.appSettingsDao.getValue(AppSettingsKeys.themeMode),
           'dark',
         );
+        final restoredCheckin =
+            await restoredDb!.monthlyCheckinDao.getByMonth(2026, 5);
+        expect(restoredCheckin, isNotNull);
+        expect(restoredCheckin!.outcome, 'completed');
 
         // 5. Verify orphaned receipts removed, unrelated file preserved,
         //    and temp staging/rollback directories cleaned up.

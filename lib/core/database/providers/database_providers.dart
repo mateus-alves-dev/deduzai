@@ -1,11 +1,15 @@
 import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/daos/accountant_link_dao.dart';
 import 'package:deduzai/core/database/daos/app_settings_dao.dart';
 import 'package:deduzai/core/database/daos/cnpj_preference_dao.dart';
 import 'package:deduzai/core/database/daos/dependents_dao.dart';
 import 'package:deduzai/core/database/daos/expense_dao.dart';
+import 'package:deduzai/core/database/daos/expense_review_dao.dart';
 import 'package:deduzai/core/database/daos/filter_favorite_dao.dart';
+import 'package:deduzai/core/database/daos/monthly_checkin_dao.dart';
 import 'package:deduzai/core/database/daos/receipt_dao.dart';
 import 'package:deduzai/core/database/daos/recurring_expense_dao.dart';
+import 'package:deduzai/core/database/daos/sync_outbox_dao.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'database_providers.g.dart';
@@ -42,3 +46,19 @@ FilterFavoriteDao filterFavoriteDao(Ref ref) =>
 @Riverpod(keepAlive: true)
 DependentsDao dependentsDao(Ref ref) =>
     ref.watch(databaseProvider).dependentsDao;
+
+@Riverpod(keepAlive: true)
+MonthlyCheckinDao monthlyCheckinDao(Ref ref) =>
+    ref.watch(databaseProvider).monthlyCheckinDao;
+
+@Riverpod(keepAlive: true)
+AccountantLinkDao accountantLinkDao(Ref ref) =>
+    ref.watch(databaseProvider).accountantLinkDao;
+
+@Riverpod(keepAlive: true)
+SyncOutboxDao syncOutboxDao(Ref ref) =>
+    ref.watch(databaseProvider).syncOutboxDao;
+
+@Riverpod(keepAlive: true)
+ExpenseReviewDao expenseReviewDao(Ref ref) =>
+    ref.watch(databaseProvider).expenseReviewDao;

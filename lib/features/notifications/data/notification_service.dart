@@ -10,6 +10,7 @@ part 'notification_service.g.dart';
 
 const _monthlyReminderId = 1001;
 const _irSeasonReminderId = 1002;
+const _priorMonthFollowupId = 1003;
 
 const _channelId = 'deduzai_reminders';
 const _channelName = 'Lembretes DeduzAí';
@@ -107,20 +108,25 @@ class NotificationService {
   }
 
   /// Schedules a one-off or repeating monthly reminder at [fireAt].
-  Future<void> scheduleMonthlyReminder(DateTime fireAt) async {
+  Future<void> scheduleMonthlyReminder(
+    DateTime fireAt, {
+    String? body,
+    String? payload,
+  }) async {
     await _plugin.cancel(id: _monthlyReminderId);
     await _plugin.zonedSchedule(
       id: _monthlyReminderId,
       title: 'DeduzAí',
-      body: monthlyReminderBody,
+      body: body ?? monthlyReminderBody,
       scheduledDate: tz.TZDateTime.from(fireAt, tz.local),
       notificationDetails: _defaultDetails,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: payload,
     );
   }
 
   /// Schedules a daily reminder at [hour]:00, repeating every day.
-  Future<void> scheduleDailyReminder(int hour) async {
+  Future<void> scheduleDailyReminder(int hour, {String? payload}) async {
     await _plugin.cancel(id: _monthlyReminderId);
     final now = DateTime.now();
     var fireAt = DateTime(now.year, now.month, now.day, hour);
@@ -135,11 +141,12 @@ class NotificationService {
       notificationDetails: _defaultDetails,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
+      payload: payload,
     );
   }
 
   /// Schedules a weekly reminder on Monday at [hour]:00.
-  Future<void> scheduleWeeklyReminder(int hour) async {
+  Future<void> scheduleWeeklyReminder(int hour, {String? payload}) async {
     await _plugin.cancel(id: _monthlyReminderId);
     final now = DateTime.now();
     var fireAt = DateTime(now.year, now.month, now.day, hour);
@@ -159,6 +166,25 @@ class NotificationService {
       notificationDetails: _defaultDetails,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      payload: payload,
+    );
+  }
+
+  /// Schedules a one-off follow-up reminder for an unclosed prior month.
+  Future<void> schedulePriorMonthFollowup(
+    DateTime fireAt, {
+    required String body,
+    required String payload,
+  }) async {
+    await _plugin.cancel(id: _priorMonthFollowupId);
+    await _plugin.zonedSchedule(
+      id: _priorMonthFollowupId,
+      title: 'DeduzAí',
+      body: body,
+      scheduledDate: tz.TZDateTime.from(fireAt, tz.local),
+      notificationDetails: _defaultDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: payload,
     );
   }
 
@@ -182,6 +208,9 @@ class NotificationService {
 
   Future<void> cancelIrSeasonReminder() =>
       _plugin.cancel(id: _irSeasonReminderId);
+
+  Future<void> cancelPriorMonthFollowup() =>
+      _plugin.cancel(id: _priorMonthFollowupId);
 }
 
 @Riverpod(keepAlive: true)

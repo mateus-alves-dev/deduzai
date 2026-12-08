@@ -44,6 +44,7 @@ class LocalDataErasureService {
     try {
       await _notificationService.cancelMonthlyReminder();
       await _notificationService.cancelIrSeasonReminder();
+      await _notificationService.cancelPriorMonthFollowup();
     } on Object catch (e, st) {
       _logger.w(
         'Failed to cancel scheduled notifications during data erasure',
@@ -65,6 +66,10 @@ class LocalDataErasureService {
       await _db.delete(_db.dependents).go();
       await _db.delete(_db.filterFavorites).go();
       await _db.delete(_db.cnpjPreferences).go();
+      await _db.delete(_db.monthlyCheckins).go();
+      await _db.delete(_db.expenseReviews).go();
+      await _db.delete(_db.syncOutbox).go();
+      await _db.delete(_db.accountantLinkState).go();
       await _db.delete(_db.appSettings).go();
     });
 

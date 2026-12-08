@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyDemoDeduzaiProdKeyReplaceForRealProject</string>
+	<key>GCM_SENDER_ID</key>
+	<string>100000000003</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>br.com.skillo.deduzai</string>
+	<key>PROJECT_ID</key>
+	<string>deduzai-prod</string>
+	<key>STORAGE_BUCKET</key>
+	<string>deduzai-prod.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false/>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false/>
+	<key>IS_APPINVITE_ENABLED</key>
+	<false/>
+	<key>IS_GCM_ENABLED</key>
+	<false/>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true/>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:100000000003:ios:0000000000000003</string>
+	<key>CLIENT_ID</key>
+	<string>000000000000-deduzaiprod.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.000000000000-deduzaiprod</string>
+</dict>
+</plist>

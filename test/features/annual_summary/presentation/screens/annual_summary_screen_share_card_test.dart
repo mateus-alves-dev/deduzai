@@ -10,6 +10,8 @@ import 'package:deduzai/features/annual_summary/presentation/providers/gross_inc
 import 'package:deduzai/features/annual_summary/presentation/screens/annual_summary_screen.dart';
 import 'package:deduzai/features/dependents/presentation/providers/dependent_providers.dart';
 import 'package:deduzai/features/growth/presentation/widgets/share_summary_card_sheet.dart';
+import 'package:deduzai/features/monthly_checkin/domain/models/monthly_checkin_models.dart';
+import 'package:deduzai/features/monthly_checkin/presentation/providers/monthly_checkin_providers.dart';
 import 'package:deduzai/features/monthly_summary/domain/monthly_summary_service.dart';
 import 'package:deduzai/features/monthly_summary/presentation/providers/monthly_summary_providers.dart';
 import 'package:deduzai/features/tax_readiness/domain/models/tax_readiness_report.dart';
@@ -98,6 +100,16 @@ void main() {
               score: empty ? 0 : 100,
               evaluatedExpenseCount: empty ? 0 : 1,
               isEmpty: empty,
+            ),
+          ),
+        ),
+        annualCheckinOverviewProvider(year).overrideWith(
+          (_) => Stream.value(
+            AnnualCheckinOverview(
+              fiscalYear: year,
+              months: const [],
+              upToDateCount: 0,
+              eligibleMonthCount: 0,
             ),
           ),
         ),

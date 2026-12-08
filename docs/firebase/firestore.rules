@@ -1,0 +1,121 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(clientUid) {
+      return isSignedIn() && request.auth.uid == clientUid;
+    }
+
+    function hasAccountantClaim() {
+      return isSignedIn()
+        && ('accountantId' in request.auth.token)
+        && request.auth.token.accountantId is string
+        && request.auth.token.accountantId.size() > 0;
+    }
+
+    function isAccountant(accountantId) {
+      return hasAccountantClaim()
+        && request.auth.token.accountantId == accountantId;
+    }
+
+    function userDataMatchesActiveAccountant(userData) {
+      return ('activeAccountantId' in userData)
+        && userData.activeAccountantId is string
+        && userData.activeAccountantId == request.auth.token.accountantId;
+    }
+
+    function isActiveAccountantForUserResource(userResource) {
+      return hasAccountantClaim()
+        && userResource != null
+        && userDataMatchesActiveAccountant(userResource.data);
+    }
+
+    function isActiveAccountant(clientUid) {
+      return hasAccountantClaim()
+        && exists(/databases/$(database)/documents/users/$(clientUid))
+        && userDataMatchesActiveAccountant(
+          get(/databases/$(database)/documents/users/$(clientUid)).data
+        );
+    }
+
+    // Shared annual IRPF fiscal parameters (public read; Admin/Functions write only).
+    // Includes the canonical contract path from design.md and even-segment mappings.
+    match /config/fiscalYears/{year} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /config/fiscalYears {
+      allow read: if true;
+      allow write: if false;
+
+      match /years/{year} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    // Accountant profile and plan/seat state (Cloud Functions / Admin write only).
+    match /accountants/{accountantId} {
+      allow read: if isAccountant(accountantId);
+      allow write: if false;
+    }
+
+    // Invite code lookup index (Cloud Functions / Admin only).
+    match /accountantInvites/{inviteCode} {
+      allow read, write: if false;
+    }
+
+    // Taxpayer workspace root and partitioned subcollections.
+    match /users/{clientUid} {
+      allow read: if isOwner(clientUid)
+        || isActiveAccountantForUserResource(resource);
+
+      // Client may only set/modify taxProfile and updatedAt.
+      // Link and LGPD consent fields are managed strictly by Cloud Functions.
+      allow create: if isOwner(clientUid)
+        && request.resource.data.keys().hasOnly(['taxProfile', 'updatedAt']);
+
+      allow update: if isOwner(clientUid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['taxProfile', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Taxpayer-owned fiscal subcollections: owner writes; owner or active accountant reads.
+      match /expenses/{expenseId} {
+        allow read: if isOwner(clientUid) || isActiveAccountant(clientUid);
+        allow create, update, delete: if isOwner(clientUid);
+      }
+
+      match /receipts/{receiptId} {
+        allow read: if isOwner(clientUid) || isActiveAccountant(clientUid);
+        allow create, update, delete: if isOwner(clientUid);
+      }
+
+      match /dependents/{dependentId} {
+        allow read: if isOwner(clientUid) || isActiveAccountant(clientUid);
+        allow create, update, delete: if isOwner(clientUid);
+      }
+
+      match /monthly_checkins/{yearMonth} {
+        allow read: if isOwner(clientUid) || isActiveAccountant(clientUid);
+        allow create, update, delete: if isOwner(clientUid);
+      }
+
+      // Accountant-owned expense reviews: active accountant writes;
+      // owner or active accountant reads; taxpayer writes are denied.
+      match /reviews/{expenseId} {
+        allow read: if isOwner(clientUid) || isActiveAccountant(clientUid);
+        allow create, update: if isActiveAccountant(clientUid)
+          && request.resource.data.accountantId == request.auth.token.accountantId
+          && request.resource.data.status in ['pending', 'approved', 'needs_fix'];
+        allow delete: if false;
+      }
+    }
+  }
+}

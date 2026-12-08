@@ -55,6 +55,7 @@ void main() {
     expenseId: expense.id,
     localPath: path,
     mimeType: mimeType,
+    syncState: 'local_only',
     createdAt: expense.createdAt,
   );
 

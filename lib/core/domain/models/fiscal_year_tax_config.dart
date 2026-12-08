@@ -211,12 +211,35 @@ class FiscalYearTaxConfig {
     ),
   };
 
+  static Map<int, FiscalYearTaxConfig> _cloudOverrides =
+      <int, FiscalYearTaxConfig>{};
+
+  /// Replaces runtime cloud fiscal-year overrides fetched from
+  /// `config/fiscalYears/{year}`.
+  static void setCloudOverrides(Map<int, FiscalYearTaxConfig> overrides) {
+    _cloudOverrides = Map<int, FiscalYearTaxConfig>.from(overrides);
+  }
+
+  /// Inserts or updates a runtime cloud override for `config.year`.
+  static void upsertCloudOverride(FiscalYearTaxConfig config) {
+    _cloudOverrides = {
+      ..._cloudOverrides,
+      config.year: config,
+    };
+  }
+
+  /// Clears all runtime cloud overrides, reverting strictly to bundled configs.
+  static void clearCloudOverrides() {
+    _cloudOverrides = <int, FiscalYearTaxConfig>{};
+  }
+
   /// Sorted list of configured fiscal years.
   static List<int> get supportedYears =>
-      (_configsByYear.keys.toList()..sort());
+      ({..._configsByYear.keys, ..._cloudOverrides.keys}.toList()..sort());
 
   /// Returns the exact configuration for [year], or `null` if unconfigured.
-  static FiscalYearTaxConfig? forExactYear(int year) => _configsByYear[year];
+  static FiscalYearTaxConfig? forExactYear(int year) =>
+      _cloudOverrides[year] ?? _configsByYear[year];
 
   /// Resolves tax configuration for [year], falling back gracefully to the
   /// nearest configured fiscal year when [year] is not explicitly configured:
@@ -225,7 +248,7 @@ class FiscalYearTaxConfig {
   /// - Past year (`year < earliest`) -> earliest configured year.
   /// - Gap between configured years -> nearest earlier configured year.
   static TaxConfigResolution resolve(int year) =>
-      resolveFrom(year, _configsByYear);
+      resolveFrom(year, {..._configsByYear, ..._cloudOverrides});
 
   @visibleForTesting
   static TaxConfigResolution resolveFrom(

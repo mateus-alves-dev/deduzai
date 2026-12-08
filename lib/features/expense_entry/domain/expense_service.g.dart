@@ -48,4 +48,4 @@ final class ExpenseServiceProvider
   }
 }
 
-String _$expenseServiceHash() => r'a9de326eca14e3cb913d751719fb6325f7268f15';
+String _$expenseServiceHash() => r'7a45a7696e274ef9695d748d80b1f67dabfbdaf6';

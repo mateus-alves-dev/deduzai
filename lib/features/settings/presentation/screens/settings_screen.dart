@@ -5,6 +5,9 @@ import 'package:deduzai/core/diagnostics/diagnostic_log_service.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/accountant_sync/domain/models/accountant_link_info.dart';
+import 'package:deduzai/features/accountant_sync/presentation/providers/accountant_sync_providers.dart';
+import 'package:deduzai/features/accountant_sync/presentation/widgets/delete_cloud_account_flow.dart';
 import 'package:deduzai/features/annual_summary/presentation/providers/export_controller.dart';
 import 'package:deduzai/features/auth/data/biometric_auth_service.dart';
 import 'package:deduzai/features/auth/presentation/providers/app_lock_controller.dart';
@@ -31,16 +34,55 @@ class SettingsScreen extends ConsumerWidget {
     final timeOfDayAsync = ref.watch(reminderTimeOfDayProvider);
     final themeModeAsync = ref.watch(themeModeProvider);
     final lockState = ref.watch(appLockControllerProvider);
+    final linkStateAsync = shouldWatchAccountantLinkState(context)
+        ? ref.watch(accountantLinkStateProvider)
+        : const AsyncData(AccountantLinkInfo());
 
     final frequency = frequencyAsync.value ?? ReminderFrequency.monthly;
     final timeOfDay = timeOfDayAsync.value ?? ReminderTimeOfDay.morning;
     final currentThemeMode = themeModeAsync.value ?? ThemeMode.system;
+    final linkState = switch (linkStateAsync) {
+      AsyncData(:final value) => value,
+      _ => const AccountantLinkInfo(),
+    };
+    final hasCloudLink =
+        linkState.isLinked ||
+        linkState.isAuthExpired ||
+        linkState.clientUid != null;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: const DeduzaiAppBar(title: 'Configurações'),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
+          const _SectionHeader('Contador'),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(
+                linkState.isAuthExpired
+                    ? Icons.warning_amber_rounded
+                    : Icons.manage_accounts_outlined,
+                color: linkState.isAuthExpired ? colorScheme.error : null,
+              ),
+              title: const Text('Meu Contador'),
+              subtitle: Text(
+                _accountantSubtitle(linkState),
+                style: linkState.isAuthExpired
+                    ? TextStyle(color: colorScheme.error)
+                    : null,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              onTap: () => context.push('/settings/accountant'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           const _SectionHeader('Notificações'),
           Card(
             margin: EdgeInsets.zero,
@@ -428,8 +470,37 @@ class SettingsScreen extends ConsumerWidget {
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.xs,
                   ),
-                  onTap: () => _confirmAndEraseAllData(context, ref),
+                  onTap: () => _confirmAndEraseAllData(
+                    context,
+                    ref,
+                    linkState: linkState,
+                  ),
                 ),
+                if (hasCloudLink) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      Icons.cloud_off_outlined,
+                      color: colorScheme.error,
+                    ),
+                    title: Text(
+                      'Excluir conta na nuvem',
+                      style: TextStyle(color: colorScheme.error),
+                    ),
+                    subtitle: const Text(
+                      'Revoga o acesso do contador e apaga os dados na nuvem',
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right,
+                      color: colorScheme.error,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    onTap: () => _deleteCloudAccount(context, ref),
+                  ),
+                ],
               ],
             ),
           ),
@@ -533,15 +604,85 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmAndEraseAllData(
+  String _accountantSubtitle(AccountantLinkInfo linkState) {
+    if (linkState.isAuthExpired) {
+      return 'Sessão expirada — toque para reconectar';
+    }
+    if (linkState.isLinked) {
+      final name = linkState.accountantName?.trim();
+      final crc = linkState.accountantCrc?.trim();
+      final formattedCrc = (crc == null || crc.isEmpty)
+          ? null
+          : (crc.toUpperCase().startsWith('CRC') ? crc : 'CRC $crc');
+      if (name != null && name.isNotEmpty && formattedCrc != null) {
+        return '$name • $formattedCrc';
+      }
+      if (name != null && name.isNotEmpty) {
+        return name;
+      }
+      if (formattedCrc != null) {
+        return formattedCrc;
+      }
+      return 'Sincronização ativa';
+    }
+    return 'Sincronize com seu contador usando código de convite';
+  }
+
+  Future<void> _deleteCloudAccount(
     BuildContext context,
     WidgetRef ref,
   ) async {
+    final outcome = await showDeleteCloudAccountFlow(
+      context,
+      ref,
+      showSuccessSnackBar: false,
+    );
+    if (!context.mounted) return;
+    if (outcome == DeleteCloudAccountOutcome.deletedCloudAndLocal) {
+      final messenger = ScaffoldMessenger.of(context);
+      context.go('/onboarding');
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Conta na nuvem e dados locais apagados definitivamente.',
+          ),
+        ),
+      );
+    } else if (outcome == DeleteCloudAccountOutcome.deletedCloudKeptLocal) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Conta na nuvem excluída. Seus dados locais foram mantidos.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _confirmAndEraseAllData(
+    BuildContext context,
+    WidgetRef ref, {
+    required AccountantLinkInfo linkState,
+  }) async {
     final colorScheme = Theme.of(context).colorScheme;
     final destructiveStyle = FilledButton.styleFrom(
       backgroundColor: colorScheme.error,
       foregroundColor: colorScheme.onError,
     );
+    final hasCloudLink =
+        linkState.isLinked ||
+        linkState.isAuthExpired ||
+        linkState.clientUid != null;
+
+    if (hasCloudLink) {
+      await _confirmAndEraseLinkedData(
+        context,
+        ref,
+        linkState: linkState,
+        destructiveStyle: destructiveStyle,
+      );
+      return;
+    }
 
     final step1Confirmed = await showDialog<bool>(
       context: context,
@@ -594,6 +735,144 @@ class SettingsScreen extends ConsumerWidget {
 
     if (step2Confirmed != true || !context.mounted) return;
 
+    await _executeLocalErasureAndNavigate(context, ref);
+  }
+
+  Future<void> _confirmAndEraseLinkedData(
+    BuildContext context,
+    WidgetRef ref, {
+    required AccountantLinkInfo linkState,
+    required ButtonStyle destructiveStyle,
+  }) async {
+    final accountantName = linkState.accountantName?.trim();
+    final linkedPrefix = accountantName != null && accountantName.isNotEmpty
+        ? 'Este dispositivo está conectado ao contador $accountantName.'
+        : 'Este dispositivo possui uma conta na nuvem vinculada.';
+
+    final choice = await showDialog<_LinkedErasureChoice>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Apagar todos os dados?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '$linkedPrefix\n\n'
+                'Escolha se deseja excluir também sua conta e todos os '
+                'registros na nuvem ou apenas desconectar e apagar os dados '
+                'salvos neste aparelho.',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                style: destructiveStyle,
+                onPressed: () => Navigator.of(
+                  dialogContext,
+                ).pop(_LinkedErasureChoice.cloudAndLocal),
+                child: const Text('Apagar conta na nuvem e dados locais'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton(
+                onPressed: () => Navigator.of(
+                  dialogContext,
+                ).pop(_LinkedErasureChoice.localOnly),
+                child: const Text('Desconectar e apagar só este dispositivo'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(_LinkedErasureChoice.cancel),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (choice == null ||
+        choice == _LinkedErasureChoice.cancel ||
+        !context.mounted) {
+      return;
+    }
+
+    if (choice == _LinkedErasureChoice.cloudAndLocal) {
+      final outcome = await showDeleteCloudAccountFlow(
+        context,
+        ref,
+        allowKeepLocalChoice: false,
+        showSuccessSnackBar: false,
+      );
+      if (!context.mounted) return;
+      if (outcome == DeleteCloudAccountOutcome.deletedCloudAndLocal) {
+        final messenger = ScaffoldMessenger.of(context);
+        context.go('/onboarding');
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Conta na nuvem e dados locais apagados definitivamente.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final step2Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar exclusão permanente'),
+        content: const Text(
+          'Tem certeza? Esta ação desconectará este aparelho da conta na '
+          'nuvem e apagará definitivamente todos os dados locais. Os dados '
+          'já sincronizados permanecem na nuvem.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: destructiveStyle,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Apagar tudo permanentemente'),
+          ),
+        ],
+      ),
+    );
+
+    if (step2Confirmed != true || !context.mounted) return;
+
+    final reviewSyncService = ref.read(expenseReviewSyncServiceProvider);
+    final linkService = ref.read(accountantLinkServiceProvider);
+    final authService = ref.read(accountantAuthServiceProvider);
+    try {
+      await reviewSyncService.stopAndClearOnUnlink();
+    } on Object {
+      // Best-effort review listener cleanup before erasing local tables.
+    }
+    try {
+      await linkService.unlinkAccountant();
+    } on Object {
+      // Fallback if server unlink cannot complete (e.g. offline or expired).
+    }
+    try {
+      await authService.signOut();
+    } on Object {
+      // Best-effort credential sign-out.
+    }
+
+    if (!context.mounted) return;
+    await _executeLocalErasureAndNavigate(context, ref);
+  }
+
+  Future<void> _executeLocalErasureAndNavigate(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     try {
       await ref.read(localDataErasureServiceProvider).eraseAllData();
     } on Object {
@@ -739,3 +1018,5 @@ class _AppInfoFooter extends ConsumerWidget {
     );
   }
 }
+
+enum _LinkedErasureChoice { cloudAndLocal, localOnly, cancel }

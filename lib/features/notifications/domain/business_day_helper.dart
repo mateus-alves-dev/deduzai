@@ -1,4 +1,15 @@
 abstract final class BusinessDayHelper {
+  /// Returns the first business day (Mon–Fri) of the given [month]/[year]
+  /// at [hour]:00 local time. Defaults to 08:00 if not specified.
+  static DateTime firstBusinessDayOfMonth(int year, int month, [int hour = 8]) {
+    var day = DateTime(year, month);
+    while (day.weekday == DateTime.saturday ||
+        day.weekday == DateTime.sunday) {
+      day = day.add(const Duration(days: 1));
+    }
+    return DateTime(day.year, day.month, day.day, hour);
+  }
+
   /// Returns the last business day (Mon–Fri) of the given [month]/[year].
   static DateTime lastBusinessDayOfMonth(int year, int month) {
     // Last calendar day of the month.

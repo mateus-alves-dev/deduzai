@@ -1,11 +1,13 @@
 import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/tables/accountant_link_state_table.dart';
+import 'package:deduzai/core/database/tables/expense_reviews_table.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AppDatabase schema migrations', () {
-    test('upgrades v1 database to v12 preserving rows and adding schema',
+    test('upgrades v1 database to v14 preserving rows and adding schema',
         () async {
       final unixDate = DateTime(2024, 5, 10).millisecondsSinceEpoch ~/ 1000;
       final unixCreated = DateTime(2024, 5, 11).millisecondsSinceEpoch ~/ 1000;
@@ -58,10 +60,10 @@ void main() {
       // Trigger database open & migration.
       final expenses = await db.expenseDao.getAll();
 
-      // Verify schema upgraded to v12.
+      // Verify schema upgraded to v14.
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 12);
+      expect(versionRow.read<int>('user_version'), 14);
 
       // Verify pre-existing v1 expense preserved with v2/v3/v12 defaults.
       expect(expenses, hasLength(1));
@@ -75,7 +77,7 @@ void main() {
       expect(exp.cnpj, isNull);
       expect(exp.dependentId, isNull);
 
-      // Verify pre-existing v1 receipt preserved with v3 nullable columns.
+      // Verify pre-existing v1 receipt preserved with v3 & v14 defaults.
       final receipt = await db.receiptDao.findById('rec-v1');
       expect(receipt, isNotNull);
       expect(receipt!.expenseId, 'exp-v1');
@@ -83,6 +85,9 @@ void main() {
       expect(receipt.mimeType, isNull);
       expect(receipt.tamanhoBytes, isNull);
       expect(receipt.ocrStatus, isNull);
+      expect(receipt.sha256, isNull);
+      expect(receipt.remoteStoragePath, isNull);
+      expect(receipt.syncState, 'local_only');
 
       // Verify all v2/v3/v6/v7 columns and v4/v5/v8/v9/v11 tables support CRUD.
       await db.expenseDao.insertExpense(
@@ -163,7 +168,7 @@ void main() {
       );
       expect(await db.dependentsDao.getActiveCount(), 1);
 
-      // v10 & v12: verify all 5 indexes exist in sqlite_master.
+      // v10, v12 & v14: verify all 7 indexes exist in sqlite_master.
       final indexRows = await db.customSelect(
         "SELECT name FROM sqlite_master WHERE type = 'index'",
       ).get();
@@ -176,7 +181,38 @@ void main() {
           'idx_expenses_category',
           'idx_receipts_expense_id',
           'idx_expenses_dependent_id',
+          'idx_sync_outbox_entity',
+          'idx_sync_outbox_status_retry',
         ]),
+      );
+
+      // v14: accountant_link_state, sync_outbox, expense_reviews.
+      await db.accountantLinkDao.upsertState(
+        const AccountantLinkStateCompanion(
+          clientUid: Value('uid-1'),
+          activeAccountantId: Value('acc-1'),
+          status: Value(AccountantLinkStatusValues.linked),
+        ),
+      );
+      expect(await db.accountantLinkDao.isLinked(), isTrue);
+
+      await db.syncOutboxDao.enqueueCoalesced(
+        entityType: 'expense',
+        entityId: 'exp-v11',
+        operation: 'upsert',
+        payloadJson: '{"id":"exp-v11"}',
+      );
+      expect(await db.syncOutboxDao.getAll(), hasLength(1));
+
+      await db.expenseReviewDao.upsertReview(
+        expenseId: 'exp-v11',
+        accountantId: 'acc-1',
+        status: ExpenseReviewStatusValues.approved,
+        reviewedAt: DateTime(2025, 6, 2),
+      );
+      expect(
+        (await db.expenseReviewDao.getByExpenseId('exp-v11'))?.status,
+        ExpenseReviewStatusValues.approved,
       );
     });
 
@@ -282,7 +318,7 @@ void main() {
 
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 12);
+      expect(versionRow.read<int>('user_version'), 14);
 
       // Verify v10 & v12 indexes created cleanly.
       final indexRows = await db.customSelect(
@@ -375,7 +411,7 @@ void main() {
 
       final versionRow =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(versionRow.read<int>('user_version'), 12);
+      expect(versionRow.read<int>('user_version'), 14);
 
       await db.cnpjPreferenceDao.upsert(
         '12345678000190',
@@ -512,11 +548,11 @@ void main() {
         );
         addTearDown(db.close);
 
-        // Trigger migration and verify version == 12.
+        // Trigger migration and verify version == 14.
         final existingExpenses = await db.expenseDao.getAll();
         final versionRow =
             await db.customSelect('PRAGMA user_version').getSingle();
-        expect(versionRow.read<int>('user_version'), 12);
+        expect(versionRow.read<int>('user_version'), 14);
 
         // Pre-existing expense and recurring template default to
         // dependentId == null (Titular).
@@ -571,5 +607,289 @@ void main() {
         expect(linkedRec?.dependentId, 'dep-v11');
       },
     );
+
+    test(
+      'upgrades v12 database to v13 creating monthly_checkins table',
+      () async {
+        final unixDate = DateTime(2026, 10, 15).millisecondsSinceEpoch ~/ 1000;
+
+        final db = AppDatabase.forTesting(
+          NativeDatabase.memory(
+            setup: (rawDb) {
+              rawDb
+                ..execute('''
+                  CREATE TABLE expenses (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    date INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    amount_in_cents INTEGER NOT NULL,
+                    description TEXT NOT NULL,
+                    receipt_path TEXT,
+                    beneficiario TEXT,
+                    cnpj TEXT,
+                    origem TEXT NOT NULL DEFAULT 'MANUAL',
+                    dependent_id TEXT,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER,
+                    deleted_at INTEGER
+                  )
+                ''')
+                ..execute('''
+                  INSERT INTO expenses
+                    (id, date, category, amount_in_cents, description, created_at)
+                  VALUES
+                    ('exp-v12', $unixDate, 'saude', 25000, 'Consulta v12', $unixDate)
+                ''')
+                ..execute('PRAGMA user_version = 12');
+            },
+          ),
+        );
+        addTearDown(db.close);
+
+        final existing = await db.expenseDao.getAll();
+        expect(existing, hasLength(1));
+
+        final versionRow =
+            await db.customSelect('PRAGMA user_version').getSingle();
+        expect(versionRow.read<int>('user_version'), 14);
+
+        await db.monthlyCheckinDao.upsertCheckin(
+          year: 2026,
+          month: 10,
+          outcome: 'completed',
+          now: DateTime(2026, 11, 2, 9),
+        );
+        final saved = await db.monthlyCheckinDao.getByMonth(2026, 10);
+        expect(saved, isNotNull);
+        expect(saved!.outcome, 'completed');
+      },
+    );
+
+    test(
+      'upgrades v13 database to v14 preserving rows and adding sync schema',
+      () async {
+        final unixDate =
+            DateTime(2026, 11, 10).millisecondsSinceEpoch ~/ 1000;
+
+        final db = AppDatabase.forTesting(
+          NativeDatabase.memory(
+            setup: (rawDb) {
+              rawDb
+                ..execute('''
+                  CREATE TABLE expenses (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    date INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    amount_in_cents INTEGER NOT NULL,
+                    description TEXT NOT NULL,
+                    receipt_path TEXT,
+                    beneficiario TEXT,
+                    cnpj TEXT,
+                    dependent_id TEXT,
+                    origem TEXT NOT NULL DEFAULT 'MANUAL',
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER,
+                    deleted_at INTEGER
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE receipts (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    expense_id TEXT NOT NULL REFERENCES expenses (id),
+                    local_path TEXT NOT NULL,
+                    mime_type TEXT,
+                    tamanho_bytes INTEGER,
+                    ocr_status TEXT,
+                    created_at INTEGER NOT NULL
+                  )
+                ''')
+                ..execute('''
+                  CREATE TABLE monthly_checkins (
+                    year INTEGER NOT NULL,
+                    month INTEGER NOT NULL,
+                    outcome TEXT NOT NULL,
+                    completed_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    PRIMARY KEY (year, month)
+                  )
+                ''')
+                ..execute('''
+                  INSERT INTO expenses (
+                    id, date, category, amount_in_cents, description, created_at
+                  ) VALUES (
+                    'exp-v13', $unixDate, 'saude', 42000,
+                    'Consulta v13', $unixDate
+                  )
+                ''')
+                ..execute('''
+                  INSERT INTO receipts (
+                    id, expense_id, local_path, mime_type,
+                    tamanho_bytes, ocr_status, created_at
+                  ) VALUES (
+                    'rec-v13', 'exp-v13', 'receipt_rec-v13.jpg', 'image/jpeg',
+                    2048, 'success', $unixDate
+                  )
+                ''')
+                ..execute('''
+                  INSERT INTO monthly_checkins
+                    (year, month, outcome, completed_at, updated_at)
+                  VALUES
+                    (2026, 11, 'completed', $unixDate, $unixDate)
+                ''')
+                ..execute('PRAGMA user_version = 13');
+            },
+          ),
+        );
+        addTearDown(db.close);
+
+        // Trigger migration and verify version == 14.
+        final expenses = await db.expenseDao.getAll();
+        final versionRow =
+            await db.customSelect('PRAGMA user_version').getSingle();
+        expect(versionRow.read<int>('user_version'), 14);
+
+        // Pre-existing v13 rows remain intact with v14 receipt defaults.
+        expect(expenses.single.id, 'exp-v13');
+        final receipt = await db.receiptDao.findById('rec-v13');
+        expect(receipt, isNotNull);
+        expect(receipt!.sha256, isNull);
+        expect(receipt.remoteStoragePath, isNull);
+        expect(receipt.syncState, 'local_only');
+        final checkin = await db.monthlyCheckinDao.getByMonth(2026, 11);
+        expect(checkin?.outcome, 'completed');
+
+        // Verify v14 indexes exist.
+        final indexRows = await db.customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'index'",
+        ).get();
+        final indexNames =
+            indexRows.map((r) => r.read<String>('name')).toSet();
+        expect(
+          indexNames,
+          containsAll([
+            'idx_sync_outbox_entity',
+            'idx_sync_outbox_status_retry',
+          ]),
+        );
+
+        // Verify new receipt columns and v14 DAOs support full CRUD.
+        await db.receiptDao.insertReceipt(
+          ReceiptsCompanion.insert(
+            id: 'rec-v14',
+            expenseId: 'exp-v13',
+            localPath: 'receipt_rec-v14.jpg',
+            sha256: const Value('deadbeef'),
+            remoteStoragePath: const Value('users/u1/receipts/rec-v14.jpg'),
+            syncState: const Value('synced'),
+            createdAt: DateTime(2026, 11, 12),
+          ),
+        );
+        final v14Receipt = await db.receiptDao.findById('rec-v14');
+        expect(v14Receipt?.sha256, 'deadbeef');
+        expect(
+          v14Receipt?.remoteStoragePath,
+          'users/u1/receipts/rec-v14.jpg',
+        );
+        expect(v14Receipt?.syncState, 'synced');
+
+        await db.accountantLinkDao.upsertState(
+          AccountantLinkStateCompanion.insert(
+            clientUid: const Value('uid-13'),
+            activeAccountantId: const Value('acc-13'),
+            accountantName: const Value('Silva Contabilidade'),
+            status: const Value(AccountantLinkStatusValues.linked),
+          ),
+        );
+        expect(await db.accountantLinkDao.isLinked(), isTrue);
+
+        await db.syncOutboxDao.enqueueCoalesced(
+          entityType: 'expense',
+          entityId: 'exp-v13',
+          operation: 'upsert',
+          payloadJson: '{}',
+        );
+        expect(await db.syncOutboxDao.getAll(), hasLength(1));
+
+        await db.expenseReviewDao.upsertReview(
+          expenseId: 'exp-v13',
+          accountantId: 'acc-13',
+          status: ExpenseReviewStatusValues.needsFix,
+          note: 'Falta CNPJ',
+          reviewedAt: DateTime(2026, 11, 13),
+        );
+        final review = await db.expenseReviewDao.getByExpenseId('exp-v13');
+        expect(review?.note, 'Falta CNPJ');
+      },
+    );
+
+    test('upgrades v13 database with pre-existing v14 columns idempotently',
+        () async {
+      final db = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb
+              ..execute('''
+                CREATE TABLE expenses (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  date INTEGER NOT NULL,
+                  category TEXT NOT NULL,
+                  amount_in_cents INTEGER NOT NULL,
+                  description TEXT NOT NULL,
+                  receipt_path TEXT,
+                  beneficiario TEXT,
+                  cnpj TEXT,
+                  dependent_id TEXT,
+                  origem TEXT NOT NULL DEFAULT 'MANUAL',
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER,
+                  deleted_at INTEGER
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE receipts (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  expense_id TEXT NOT NULL REFERENCES expenses (id),
+                  local_path TEXT NOT NULL,
+                  mime_type TEXT,
+                  tamanho_bytes INTEGER,
+                  ocr_status TEXT,
+                  sha256 TEXT,
+                  remote_storage_path TEXT,
+                  sync_state TEXT NOT NULL DEFAULT 'local_only',
+                  created_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute('''
+                CREATE TABLE sync_outbox (
+                  id TEXT NOT NULL PRIMARY KEY,
+                  entity_type TEXT NOT NULL,
+                  entity_id TEXT NOT NULL,
+                  operation TEXT NOT NULL,
+                  payload_json TEXT NOT NULL,
+                  attempt_count INTEGER NOT NULL DEFAULT 0,
+                  next_retry_at INTEGER,
+                  last_error TEXT,
+                  status TEXT NOT NULL DEFAULT 'pending',
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER NOT NULL
+                )
+              ''')
+              ..execute(
+                'CREATE INDEX idx_sync_outbox_entity '
+                'ON sync_outbox(entity_type, entity_id)',
+              )
+              ..execute('PRAGMA user_version = 13');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      expect(await db.expenseDao.getAll(), isEmpty);
+      final versionRow =
+          await db.customSelect('PRAGMA user_version').getSingle();
+      expect(versionRow.read<int>('user_version'), 14);
+      expect(await db.accountantLinkDao.getState(), isNull);
+      expect(await db.expenseReviewDao.getByExpenseId('missing'), isNull);
+    });
   });
 }

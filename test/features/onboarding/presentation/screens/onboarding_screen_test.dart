@@ -1,11 +1,15 @@
 import 'package:deduzai/core/database/app_database.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
+import 'package:deduzai/core/database/tables/accountant_link_state_table.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
+import 'package:deduzai/features/accountant_sync/data/accountant_cloud_gateways.dart';
+import 'package:deduzai/features/accountant_sync/data/lazy_firebase_initializer.dart';
+import 'package:deduzai/features/accountant_sync/presentation/providers/accountant_sync_providers.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependent_form_sheet.dart';
 import 'package:deduzai/features/notifications/data/notification_service.dart';
 import 'package:deduzai/features/notifications/domain/notification_scheduler.dart';
 import 'package:deduzai/features/onboarding/presentation/screens/onboarding_screen.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,12 +22,21 @@ class _MockNotificationService extends Mock implements NotificationService {}
 class _MockNotificationScheduler extends Mock
     implements NotificationScheduler {}
 
+class _MockAccountantAuthGateway extends Mock
+    implements AccountantAuthGateway {}
+
+class _MockAccountantFunctionsGateway extends Mock
+    implements AccountantFunctionsGateway {}
+
 void main() {
   late AppDatabase db;
   late _MockNotificationService notificationService;
   late _MockNotificationScheduler notificationScheduler;
+  late _MockAccountantAuthGateway authGateway;
+  late _MockAccountantFunctionsGateway functionsGateway;
 
   setUp(() {
+    LazyFirebaseInitializer.resetForTesting();
     db = AppDatabase.forTesting(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -32,6 +45,8 @@ void main() {
     );
     notificationService = _MockNotificationService();
     notificationScheduler = _MockNotificationScheduler();
+    authGateway = _MockAccountantAuthGateway();
+    functionsGateway = _MockAccountantFunctionsGateway();
 
     when(
       () => notificationService.checkPermission(),
@@ -44,13 +59,16 @@ void main() {
 
   tearDown(() => db.close());
 
-  GoRouter buildTestRouter() {
+  GoRouter buildTestRouter({
+    Future<bool> Function(BuildContext)? linkAccountantFlow,
+  }) {
     return GoRouter(
       initialLocation: '/onboarding',
       routes: [
         GoRoute(
           path: '/onboarding',
-          builder: (context, state) => const OnboardingScreen(),
+          builder: (context, state) =>
+              OnboardingScreen(linkAccountantFlow: linkAccountantFlow),
         ),
         GoRoute(
           path: '/expenses',
@@ -76,9 +94,27 @@ void main() {
         databaseProvider.overrideWithValue(db),
         notificationServiceProvider.overrideWithValue(notificationService),
         notificationSchedulerProvider.overrideWithValue(notificationScheduler),
+        accountantAuthGatewayProvider.overrideWithValue(authGateway),
+        accountantFunctionsGatewayProvider.overrideWithValue(functionsGateway),
       ],
       child: MaterialApp.router(routerConfig: router),
     );
+  }
+
+  Future<void> runOnboarding(
+    WidgetTester tester,
+    Future<void> Function() body, {
+    Future<bool> Function(BuildContext)? linkAccountantFlow,
+  }) async {
+    final router = buildTestRouter(linkAccountantFlow: linkAccountantFlow);
+    try {
+      await tester.pumpWidget(buildApp(router));
+      await tester.pumpAndSettle();
+      await body();
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
   }
 
   void testOnboarding(
@@ -86,15 +122,12 @@ void main() {
     Future<void> Function(WidgetTester) body,
   ) {
     testWidgets(description, (tester) async {
-      final router = buildTestRouter();
-      try {
-        await tester.pumpWidget(buildApp(router));
-        await tester.pumpAndSettle();
+      await runOnboarding(tester, () async {
         await body(tester);
-      } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        router.dispose();
-      }
+        verifyZeroInteractions(authGateway);
+        verifyZeroInteractions(functionsGateway);
+        expect(LazyFirebaseInitializer.hasEverInitialized, isFalse);
+      });
     });
   }
 
@@ -327,6 +360,155 @@ void main() {
       );
       final dependents = await db.dependentsDao.getAll();
       expect(dependents.map((d) => d.name), contains('Lucas Silva'));
+    },
+  );
+
+  testOnboarding(
+    'step 1 displays Tenho código de contador alongside Começar and Pular',
+    (tester) async {
+      expect(find.widgetWithText(FilledButton, 'Começar'), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Tenho código de contador'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, 'Pular'), findsOneWidget);
+      verifyZeroInteractions(authGateway);
+      verifyZeroInteractions(functionsGateway);
+      expect(LazyFirebaseInitializer.hasEverInitialized, isFalse);
+    },
+  );
+
+  testOnboarding(
+    'organic Começar path executes zero auth or accountant link calls',
+    (tester) async {
+      await tester.tap(find.text('Começar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Frequência'), findsOneWidget);
+
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Adicionar dependente'), findsOneWidget);
+
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tudo pronto!'), findsOneWidget);
+
+      await tester.tap(find.text('Explorar o app'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lista de gastos'), findsOneWidget);
+      expect(
+        await db.appSettingsDao.getValue(AppSettingsKeys.onboardingCompleted),
+        'true',
+      );
+      expect(await db.accountantLinkDao.getState(), isNull);
+      verifyZeroInteractions(authGateway);
+      verifyZeroInteractions(functionsGateway);
+      expect(LazyFirebaseInitializer.hasEverInitialized, isFalse);
+    },
+  );
+
+  testWidgets(
+    'completing Tenho código de contador advances to step 2 and preserves '
+    'saved link state when skipping mid-flow',
+    (tester) async {
+      var linkFlowCalls = 0;
+      await runOnboarding(
+        tester,
+        () async {
+          await tester.tap(find.text('Tenho código de contador'));
+          await tester.pumpAndSettle();
+
+          expect(linkFlowCalls, 1);
+          expect(find.text('Frequência'), findsOneWidget);
+          expect(find.byTooltip('Voltar'), findsOneWidget);
+
+          // Backward navigation from step 2 returns to step 1 and forward.
+          await tester.tap(find.byTooltip('Voltar'));
+          await tester.pumpAndSettle();
+          expect(find.text('Começar'), findsOneWidget);
+
+          await tester.tap(find.text('Começar'));
+          await tester.pumpAndSettle();
+          expect(find.text('Frequência'), findsOneWidget);
+
+          // Skipping mid-flow preserves saved accountant link state.
+          await tester.tap(find.text('Pular'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Lista de gastos'), findsOneWidget);
+          expect(
+            await db.appSettingsDao.getValue(
+              AppSettingsKeys.onboardingCompleted,
+            ),
+            'true',
+          );
+          final linkState = await db.accountantLinkDao.getState();
+          expect(linkState, isNotNull);
+          expect(linkState!.status, AccountantLinkStatusValues.linked);
+          expect(linkState.activeAccountantId, 'acc-silva');
+          expect(linkState.accountantName, 'Escritório Silva');
+          expect(linkState.inviteCode, 'DEDUZ-SILVA');
+        },
+        linkAccountantFlow: (_) async {
+          linkFlowCalls++;
+          await db.accountantLinkDao.upsertState(
+            AccountantLinkStateCompanion(
+              id: const Value(1),
+              clientUid: const Value('client-uid-1'),
+              activeAccountantId: const Value('acc-silva'),
+              accountantName: const Value('Escritório Silva'),
+              accountantCrc: const Value('CRC-SP-123456'),
+              inviteCode: const Value('DEDUZ-SILVA'),
+              consentVersion: const Value('2026-01'),
+              consentAcceptedAt: Value(DateTime(2026, 4, 10)),
+              linkedAt: Value(DateTime(2026, 4, 10)),
+              status: const Value(AccountantLinkStatusValues.linked),
+            ),
+          );
+          return true;
+        },
+      );
+    },
+  );
+
+  testWidgets(
+    'cancelling Tenho código de contador keeps user on step 1 with zero '
+    'state or network changes',
+    (tester) async {
+      var linkFlowCalls = 0;
+      await runOnboarding(
+        tester,
+        () async {
+          await tester.tap(find.text('Tenho código de contador'));
+          await tester.pumpAndSettle();
+
+          expect(linkFlowCalls, 1);
+          expect(find.text('Começar'), findsOneWidget);
+          expect(find.text('Tenho código de contador'), findsOneWidget);
+          expect(find.text('Frequência'), findsNothing);
+          expect(find.byTooltip('Voltar'), findsNothing);
+          expect(await db.accountantLinkDao.getState(), isNull);
+          expect(
+            await db.appSettingsDao.getValue(
+              AppSettingsKeys.onboardingCompleted,
+            ),
+            isNull,
+          );
+          verifyZeroInteractions(authGateway);
+          verifyZeroInteractions(functionsGateway);
+          expect(LazyFirebaseInitializer.hasEverInitialized, isFalse);
+
+          // User can still proceed organically after cancelling linking.
+          await tester.tap(find.text('Começar'));
+          await tester.pumpAndSettle();
+          expect(find.text('Frequência'), findsOneWidget);
+        },
+        linkAccountantFlow: (_) async {
+          linkFlowCalls++;
+          return false;
+        },
+      );
     },
   );
 }

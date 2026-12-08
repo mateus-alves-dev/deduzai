@@ -22,12 +22,17 @@ The system SHALL display the onboarding flow once on first launch and persist co
 - **THEN** the system automatically marks onboarding as completed and opens directly on the main expense list without showing onboarding
 
 ### Requirement: Multi-step guided onboarding flow
-The onboarding flow SHALL present four ordered steps with a progress indicator and allow navigating backward to previous steps before completion.
+The onboarding flow SHALL present four ordered steps with a progress indicator, allow initiating optional accountant linking from step 1 without slowing organic users, and allow navigating backward to previous steps before completion.
 
 #### Scenario: Step 1 — Value proposition
 - **WHEN** the user views step 1 of onboarding
 - **THEN** the screen presents DeduzAí's value proposition in Brazilian Portuguese—tracking deductible expenses year-round (Saúde, Educação, Previdência, Pensão, Dependentes) and keeping receipts organized for the Imposto de Renda
-- **AND** provides a `"Começar"` button to advance to step 2
+- **AND** provides a primary `"Começar"` button to advance to step 2 and a secondary `"Tenho código de contador"` action to optionally link an accountant
+
+#### Scenario: Linking an accountant from step 1
+- **WHEN** the user taps `"Tenho código de contador"` on step 1 and completes invite-code/QR validation, authentication, and LGPD consent
+- **THEN** the accountant link is persisted and the user advances cleanly to step 2 (reminder configuration)
+- **AND** canceling the linking modal returns the user to step 1 without network or authentication state changes
 
 #### Scenario: Step 2 — Reminder configuration
 - **WHEN** the user views step 2 of onboarding
@@ -64,8 +69,8 @@ The onboarding flow SHALL provide a `"Pular"` action visible on every step so us
 - **THEN** onboarding is marked as completed and the app navigates directly to `/expenses`
 
 #### Scenario: Skipping after configuring earlier steps
-- **WHEN** the user saves reminder preferences on step 2 or adds a dependent on step 3 and then taps `"Pular"`
-- **THEN** onboarding is marked as completed, all previously saved reminder preferences and dependents are preserved, and the app navigates directly to `/expenses`
+- **WHEN** the user optionally links an accountant from step 1, saves reminder preferences on step 2, or adds a dependent on step 3 and then taps `"Pular"`
+- **THEN** onboarding is marked as completed, all previously saved accountant link state, reminder preferences, and dependents are preserved, and the app navigates directly to `/expenses`
 
 ### Requirement: Notification permission request during onboarding
 When the user confirms an active reminder schedule in onboarding, the system SHALL request OS notification permission without blocking completion if denied.

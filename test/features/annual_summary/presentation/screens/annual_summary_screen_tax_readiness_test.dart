@@ -8,6 +8,8 @@ import 'package:deduzai/features/annual_summary/presentation/providers/annual_su
 import 'package:deduzai/features/annual_summary/presentation/providers/gross_income_provider.dart';
 import 'package:deduzai/features/annual_summary/presentation/screens/annual_summary_screen.dart';
 import 'package:deduzai/features/dependents/presentation/providers/dependent_providers.dart';
+import 'package:deduzai/features/monthly_checkin/domain/models/monthly_checkin_models.dart';
+import 'package:deduzai/features/monthly_checkin/presentation/providers/monthly_checkin_providers.dart';
 import 'package:deduzai/features/recurring_expenses/presentation/providers/recurring_expense_providers.dart';
 import 'package:deduzai/features/tax_readiness/domain/models/tax_readiness_report.dart';
 import 'package:deduzai/features/tax_readiness/presentation/providers/tax_readiness_providers.dart';
@@ -128,10 +130,21 @@ void main() {
             (ref) async => null,
           ),
         ],
-        for (final entry in reports.entries)
+        for (final entry in reports.entries) ...[
           taxReadinessAuditProvider(entry.key).overrideWith(
             (ref) => Stream.value(entry.value),
           ),
+          annualCheckinOverviewProvider(entry.key).overrideWith(
+            (ref) => Stream.value(
+              AnnualCheckinOverview(
+                fiscalYear: entry.key,
+                months: const [],
+                upToDateCount: 0,
+                eligibleMonthCount: 0,
+              ),
+            ),
+          ),
+        ],
       ],
       child: MaterialApp.router(routerConfig: router),
     );

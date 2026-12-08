@@ -1,10 +1,12 @@
 import 'package:deduzai/app/app_shell.dart';
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/features/accountant_sync/presentation/screens/my_accountant_screen.dart';
 import 'package:deduzai/features/annual_summary/presentation/screens/annual_summary_screen.dart';
 import 'package:deduzai/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:deduzai/features/expense_entry/presentation/screens/camera_capture_screen.dart';
 import 'package:deduzai/features/expense_entry/presentation/screens/expense_form_screen.dart';
 import 'package:deduzai/features/expense_list/presentation/screens/expense_list_screen.dart';
+import 'package:deduzai/features/monthly_checkin/presentation/screens/monthly_checkin_screen.dart';
 import 'package:deduzai/features/onboarding/presentation/providers/onboarding_providers.dart';
 import 'package:deduzai/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:deduzai/features/receipt_gallery/presentation/screens/archived_receipts_screen.dart';
@@ -30,9 +32,24 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+({int year, int month})? parseCheckinPayload(String payload) {
+  final match = RegExp(r'^checkin:(\d{4})-(\d{2})$').firstMatch(payload);
+  if (match == null) return null;
+  final year = int.tryParse(match.group(1)!);
+  final month = int.tryParse(match.group(2)!);
+  if (year == null || month == null) return null;
+  if (year < 2000 || year > 2100 || month < 1 || month > 12) return null;
+  return (year: year, month: month);
+}
+
 void routeNotificationTap(GoRouter router, String payload) {
   if (payload.startsWith('summary:')) {
     router.go('/summary');
+    return;
+  }
+  final parsed = parseCheckinPayload(payload);
+  if (parsed != null) {
+    router.go('/checkin?year=${parsed.year}&month=${parsed.month}');
   }
 }
 
@@ -115,6 +132,11 @@ GoRouter createRouter({required String initialLocation}) {
             ),
             routes: [
               GoRoute(
+                path: 'accountant',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) => const MyAccountantScreen(),
+              ),
+              GoRoute(
                 path: 'backup',
                 parentNavigatorKey: rootNavigatorKey,
                 builder: (context, state) => const BackupRestoreScreen(),
@@ -150,6 +172,28 @@ GoRouter createRouter({required String initialLocation}) {
         path: '/receipts/archived',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ArchivedReceiptsScreen(),
+      ),
+      GoRoute(
+        path: '/checkin',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final now = DateTime.now();
+          final yearParam = int.tryParse(
+            state.uri.queryParameters['year'] ?? '',
+          );
+          final monthParam = int.tryParse(
+            state.uri.queryParameters['month'] ?? '',
+          );
+          final year =
+              (yearParam != null && yearParam >= 2000 && yearParam <= 2100)
+              ? yearParam
+              : now.year;
+          final month =
+              (monthParam != null && monthParam >= 1 && monthParam <= 12)
+              ? monthParam
+              : now.month;
+          return MonthlyCheckinScreen(year: year, month: month);
+        },
       ),
       GoRoute(
         path: '/recurring',

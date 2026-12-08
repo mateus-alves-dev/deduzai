@@ -53,4 +53,4 @@ final class DependentServiceProvider
   }
 }
 
-String _$dependentServiceHash() => r'7b9b5a6e1c8bdf021ea2ffe821247ebb6cb0c24c';
+String _$dependentServiceHash() => r'b0d2e3676d9b4376b8527a2db8e6d4b5ca9217bb';

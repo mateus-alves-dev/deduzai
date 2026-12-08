@@ -10,6 +10,7 @@ import 'package:deduzai/core/storage/receipt_storage_helper.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
 import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/widgets/deduzai_app_bar.dart';
+import 'package:deduzai/features/accountant_sync/presentation/widgets/expense_adjustment_banner.dart';
 import 'package:deduzai/features/dependents/presentation/widgets/dependent_selector.dart';
 import 'package:deduzai/features/expense_entry/domain/cnpj_categorization_service.dart';
 import 'package:deduzai/features/expense_entry/domain/expense_service.dart';
@@ -519,6 +520,16 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
+
+                    if (widget.expenseId != null)
+                      ExpenseAdjustmentBanner(
+                        expenseId: widget.expenseId!,
+                        onApplySuggestedCategory: (category) => setState(() {
+                          _selectedCategory = category;
+                          _categorySuggested = false;
+                          _showCategoryError = false;
+                        }),
+                      ),
 
                     // Hero amount field
                     _buildHeroAmount(theme),

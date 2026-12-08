@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
 import 'package:deduzai/core/theme/app_spacing.dart';
+import 'package:deduzai/features/accountant_sync/presentation/widgets/accountant_link_flow_sheet.dart';
 import 'package:deduzai/features/onboarding/presentation/providers/onboarding_providers.dart';
 import 'package:deduzai/features/onboarding/presentation/widgets/onboarding_dependents_step.dart';
 import 'package:deduzai/features/onboarding/presentation/widgets/onboarding_ready_step.dart';
@@ -13,9 +14,16 @@ import 'package:go_router/go_router.dart';
 
 /// Four-step guided initial onboarding flow presented once on first launch.
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({
+    this.linkAccountantFlow,
+    super.key,
+  });
 
   static const totalSteps = 4;
+
+  /// Optional override for the accountant linking flow, defaulting to
+  /// [showAccountantLinkFlowSheet].
+  final Future<bool> Function(BuildContext context)? linkAccountantFlow;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -27,6 +35,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   ReminderFrequency _reminderFrequency = ReminderFrequency.monthly;
   ReminderTimeOfDay _reminderTimeOfDay = ReminderTimeOfDay.morning;
   bool _isSaving = false;
+  bool _isLinking = false;
+
+  bool get _isBusy => _isSaving || _isLinking;
 
   @override
   void dispose() {
@@ -35,7 +46,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _goToStep(int step) async {
-    if (_isSaving) return;
+    if (_isBusy) return;
     await _pageController.animateToPage(
       step,
       duration: const Duration(milliseconds: 250),
@@ -46,7 +57,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<bool> _save(
     Future<void> Function(OnboardingController) save,
   ) async {
-    if (_isSaving) return false;
+    if (_isBusy) return false;
     setState(() => _isSaving = true);
     try {
       await save(ref.read(onboardingControllerProvider.notifier));
@@ -82,12 +93,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+  Future<void> _openAccountantLinkFlow() async {
+    if (_isBusy) return;
+    setState(() => _isLinking = true);
+    var linked = false;
+    try {
+      linked =
+          await (widget.linkAccountantFlow?.call(context) ??
+              showAccountantLinkFlowSheet(context));
+    } finally {
+      if (mounted) {
+        setState(() => _isLinking = false);
+      }
+    }
+    if (linked && mounted) {
+      await _goToStep(1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return PopScope(
-      canPop: _currentStep == 0 && !_isSaving,
+      canPop: _currentStep == 0 && !_isBusy,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _currentStep > 0) {
           unawaited(_goToStep(_currentStep - 1));
@@ -108,7 +137,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       width: 48,
                       child: _currentStep > 0
                           ? IconButton(
-                              onPressed: _isSaving
+                              onPressed: _isBusy
                                   ? null
                                   : () => _goToStep(_currentStep - 1),
                               tooltip: 'Voltar',
@@ -141,7 +170,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: _isSaving
+                      onPressed: _isBusy
                           ? null
                           : () => _finishAndNavigate('/expenses'),
                       child: const Text('Pular'),
@@ -161,6 +190,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     OnboardingWelcomeStep(
                       onStart: () => _goToStep(1),
+                      onHasAccountantCode: _openAccountantLinkFlow,
                     ),
                     OnboardingRemindersStep(
                       frequency: _reminderFrequency,
@@ -176,10 +206,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       onContinue: () => _goToStep(3),
                     ),
                     OnboardingReadyStep(
-                      onRegisterFirstExpense: _isSaving
+                      onRegisterFirstExpense: _isBusy
                           ? null
                           : () => _finishAndNavigate('/expenses/new'),
-                      onExploreApp: _isSaving
+                      onExploreApp: _isBusy
                           ? null
                           : () => _finishAndNavigate('/expenses'),
                     ),

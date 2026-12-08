@@ -7,6 +7,7 @@ import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/domain/models/category.dart';
 import 'package:deduzai/core/domain/models/expense_origem.dart';
 import 'package:deduzai/core/domain/models/ocr_result.dart';
+import 'package:deduzai/features/accountant_sync/domain/sync_outbox_enqueuer.dart';
 import 'package:drift/drift.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
@@ -17,13 +18,19 @@ part 'expense_service.g.dart';
 ExpenseService expenseService(Ref ref) => ExpenseService(
   ref.watch(expenseDaoProvider),
   ref.watch(receiptDaoProvider),
+  syncEnqueuer: ref.watch(syncOutboxEnqueuerProvider),
 );
 
 class ExpenseService {
-  ExpenseService(this._dao, this._receiptDao);
+  ExpenseService(
+    this._dao,
+    this._receiptDao, {
+    SyncOutboxEnqueuer? syncEnqueuer,
+  }) : _syncEnqueuer = syncEnqueuer;
 
   final ExpenseDao _dao;
   final ReceiptDao _receiptDao;
+  final SyncOutboxEnqueuer? _syncEnqueuer;
   static const _uuid = Uuid();
 
   Future<void> createExpense({
@@ -58,6 +65,14 @@ class ExpenseService {
         ),
       );
 
+      final enqueuer = _syncEnqueuer;
+      if (enqueuer != null) {
+        final created = await _findExpenseById(expenseId);
+        if (created != null) {
+          await enqueuer.enqueueExpense(created, now: now);
+        }
+      }
+
       if (imagePath != null) {
         await attachReceipt(
           expenseId: expenseId,
@@ -83,26 +98,47 @@ class ExpenseService {
     String? cnpj,
     String? dependentId,
   }) async {
-    await _dao.updateExpense(
-      db.ExpensesCompanion(
-        id: Value(existing.id),
-        date: Value(date),
-        category: Value(category.name),
-        amountInCents: Value(amountInCents),
-        description: Value(description),
-        beneficiario: Value(beneficiario),
-        cnpj: Value(cnpj),
-        dependentId: Value(dependentId),
-        receiptPath: Value(existing.receiptPath),
-        origem: Value(existing.origem),
-        createdAt: Value(existing.createdAt),
-        updatedAt: Value(DateTime.now()),
-        deletedAt: const Value(null),
-      ),
-    );
+    final now = DateTime.now();
+    await _dao.transaction(() async {
+      await _dao.updateExpense(
+        db.ExpensesCompanion(
+          id: Value(existing.id),
+          date: Value(date),
+          category: Value(category.name),
+          amountInCents: Value(amountInCents),
+          description: Value(description),
+          beneficiario: Value(beneficiario),
+          cnpj: Value(cnpj),
+          dependentId: Value(dependentId),
+          receiptPath: Value(existing.receiptPath),
+          origem: Value(existing.origem),
+          createdAt: Value(existing.createdAt),
+          updatedAt: Value(now),
+          deletedAt: const Value(null),
+        ),
+      );
+      final enqueuer = _syncEnqueuer;
+      if (enqueuer != null) {
+        final updated = await _findExpenseById(existing.id);
+        if (updated != null) {
+          await enqueuer.enqueueExpense(updated, now: now);
+        }
+      }
+    });
   }
 
-  Future<void> deleteExpense(String id) => _dao.softDelete(id);
+  Future<void> deleteExpense(String id) async {
+    await _dao.transaction(() async {
+      await _dao.softDelete(id);
+      final enqueuer = _syncEnqueuer;
+      if (enqueuer != null) {
+        final deleted = await _findExpenseById(id);
+        if (deleted != null) {
+          await enqueuer.enqueueExpense(deleted);
+        }
+      }
+    });
+  }
 
   /// Attaches a new receipt to an existing expense (Spec 4.3).
   Future<void> attachReceipt({
@@ -113,16 +149,35 @@ class ExpenseService {
   }) async {
     final file = File(imagePath);
     final size = await file.length();
-    await _receiptDao.insertReceipt(
-      db.ReceiptsCompanion.insert(
-        id: _uuid.v4(),
-        expenseId: expenseId,
-        localPath: imagePath,
-        mimeType: Value(mimeType),
-        tamanhoBytes: Value(size),
-        ocrStatus: Value(ocrStatus?.name),
-        createdAt: DateTime.now(),
-      ),
-    );
+    final receiptId = _uuid.v4();
+    final now = DateTime.now();
+
+    await _receiptDao.attachedDatabase.transaction(() async {
+      await _receiptDao.insertReceipt(
+        db.ReceiptsCompanion.insert(
+          id: receiptId,
+          expenseId: expenseId,
+          localPath: imagePath,
+          mimeType: Value(mimeType),
+          tamanhoBytes: Value(size),
+          ocrStatus: Value(ocrStatus?.name),
+          createdAt: now,
+        ),
+      );
+      final enqueuer = _syncEnqueuer;
+      if (enqueuer != null) {
+        final inserted = await _receiptDao.findById(receiptId);
+        if (inserted != null) {
+          await enqueuer.enqueueReceipt(inserted, now: now);
+        }
+      }
+    });
+  }
+
+  Future<db.Expense?> _findExpenseById(String id) {
+    final database = _dao.attachedDatabase;
+    return (database.select(database.expenses)
+          ..where((e) => e.id.equals(id)))
+        .getSingleOrNull();
   }
 }

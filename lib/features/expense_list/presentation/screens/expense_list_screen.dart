@@ -4,6 +4,7 @@ import 'package:deduzai/core/theme/app_text_styles.dart';
 import 'package:deduzai/core/theme/app_theme_extension.dart';
 import 'package:deduzai/features/expense_list/presentation/providers/expense_list_provider.dart';
 import 'package:deduzai/features/expense_list/presentation/widgets/expense_list_tile.dart';
+import 'package:deduzai/features/monthly_checkin/presentation/widgets/monthly_checkin_home_card.dart';
 import 'package:deduzai/features/notifications/presentation/widgets/notification_permission_banner.dart';
 import 'package:deduzai/features/recurring_expenses/presentation/widgets/due_recurring_banner.dart';
 import 'package:flutter/material.dart';
@@ -109,6 +110,7 @@ class _GroupedExpenseList extends StatelessWidget {
           ),
         ),
         const SliverToBoxAdapter(child: _QuickCaptureBar()),
+        const SliverToBoxAdapter(child: MonthlyCheckinHomeCard()),
         const SliverToBoxAdapter(child: DueRecurringBanner()),
         const SliverToBoxAdapter(child: NotificationPermissionBanner()),
         if (expenses.isEmpty)

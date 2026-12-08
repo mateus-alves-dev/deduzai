@@ -229,81 +229,158 @@
       </section>
 
       <section id="armazenamento-e-rede">
-        <h2>3. Armazenamento local e consulta opcional de CNPJ</h2>
+        <h2>3. Armazenamento local padrão e consulta opcional de CNPJ</h2>
         <p>
-          Todos os seus registros pessoais e comprovantes são armazenados localmente no seu
-          dispositivo, em um banco de dados SQLite e no armazenamento interno do aplicativo.
-          O DeduzAí não possui conta de usuário nem servidores próprios para sincronização
-          em nuvem.
+          Por padrão, usuários sem vínculo com contador operam <strong>100% offline</strong>
+          no próprio dispositivo, sem criação de conta de usuário e sem sincronização em
+          nuvem. Todos os seus registros pessoais e comprovantes permanecem armazenados
+          localmente em um banco de dados SQLite e no armazenamento interno do aplicativo.
         </p>
         <div class="callout">
-          <strong>Uso de rede (consulta opcional de CNPJ):</strong> A única comunicação
-          externa de rede realizada pelo aplicativo é uma consulta pública e opcional via
-          HTTPS à <strong>BrasilAPI (<code>brasilapi.com.br</code>)</strong> para enriquecer
-          e categorizar automaticamente despesas a partir do CNPJ do prestador. Nessa
-          consulta, são enviados <strong>exclusivamente os 14 dígitos do CNPJ do
-          prestador</strong> — nenhuma identidade do usuário, CPF, valor, descrição,
+          <strong>Uso de rede no modo local (consulta opcional de CNPJ):</strong> A única
+          comunicação externa de rede realizada no modo local é uma consulta pública e
+          opcional via HTTPS à <strong>BrasilAPI (<code>brasilapi.com.br</code>)</strong>
+          para enriquecer e categorizar automaticamente despesas a partir do CNPJ do
+          prestador. Nessa consulta, são enviados <strong>exclusivamente os 14 dígitos do
+          CNPJ do prestador</strong> — nenhuma identidade do usuário, CPF, valor, descrição,
           dependente ou arquivo de comprovante é transmitido. Caso você esteja sem conexão
           ou a consulta não seja utilizada, o cadastro continua funcionando normalmente.
         </div>
       </section>
 
-      <section id="compartilhamento">
-        <h2>4. Compartilhamento de dados</h2>
+      <section id="sincronizacao-contador">
+        <h2>4. Sincronização opcional com seu contador (Firebase — São Paulo / <code>southamerica-east1</code>)</h2>
         <p>
-          O DeduzAí não vende, aluga nem compartilha seus dados pessoais com terceiros, e
-          não utiliza SDKs de publicidade ou rastreamento comportamental.
+          A sincronização em nuvem é totalmente opcional e só é ativada quando você decide
+          vincular sua área de trabalho a um contador por código de convite ou QR Code em
+          <strong>Configurações &gt; Meu Contador</strong> (ou durante o onboarding), realiza
+          autenticação (Google, Iniciar sessão com a Apple no iOS ou e-mail) e aceita o
+          consentimento expresso da LGPD (<strong>“Concordar e conectar”</strong>).
         </p>
         <p>
-          Além da consulta opcional de CNPJ de 14 dígitos à BrasilAPI descrita acima, seus
-          dados só saem do dispositivo quando você opta expressamente por exportar ou
-          compartilhar um relatório, dossiê ou arquivo de backup local.
+          Quando vinculada, a sincronização utiliza infraestrutura Firebase na região
+          <code>southamerica-east1</code> (São Paulo, Brasil) para compartilhar exclusivamente
+          com o contador escolhido: despesas dedutíveis, comprovantes fiscais (imagens e
+          PDFs), dependentes, check-ins mensais, perfil tributário e revisões enviadas pelo
+          contador. Preferências estritamente locais — como filtros salvos, preferências de
+          CNPJ, bloqueio biométrico e lembretes agendados — permanecem apenas no aparelho.
         </p>
       </section>
 
-      <section id="retencao-e-exclusao">
-        <h2>5. Retenção e exclusão de dados</h2>
+      <section id="dados-sensiveis-saude">
+        <h2>5. Dados pessoais sensíveis de saúde</h2>
+        <p>
+          Comprovantes médicos, odontológicos, psicológicos, hospitalares, laboratoriais e
+          de saúde sincronizados quando você vincula um contador constituem
+          <strong>dados pessoais sensíveis referentes à saúde</strong>, nos termos da LGPD
+          (Art. 5º, II e Art. 11 da Lei nº 13.709/2018). O envio desses registros para a
+          nuvem ocorre somente após o seu consentimento expresso, específico e destacado
+          antes da ativação do vínculo.
+        </p>
+      </section>
+
+      <section id="papeis-lgpd">
+        <h2>6. Papéis LGPD (Controlador e Operador)</h2>
+        <p>
+          Enquanto você utiliza o DeduzAí sem vínculo com contador, nenhum dado deixa o
+          dispositivo e todo o controle permanece exclusivamente com você.
+        </p>
+        <p>
+          Quando há vínculo ativo com um escritório contábil, o <strong>Contador</strong>
+          atua como <strong>Controlador</strong> dos dados fiscais e comprovantes
+          compartilhados no dossiê e das revisões realizadas, e o <strong>DeduzAí</strong>
+          atua como <strong>Operador</strong>, provendo a infraestrutura técnica segura e
+          isolada em <code>southamerica-east1</code> (São Paulo, Brasil) para viabilizar a
+          sincronização autorizada por você.
+        </p>
+      </section>
+
+      <section id="compartilhamento">
+        <h2>7. Compartilhamento de dados</h2>
+        <p>
+          O DeduzAí não vende, aluga nem compartilha seus dados pessoais com terceiros para
+          fins comerciais, e não utiliza SDKs de publicidade ou rastreamento comportamental.
+        </p>
+        <p>
+          Além da consulta opcional de CNPJ de 14 dígitos à BrasilAPI
+          (<code>brasilapi.com.br</code>) e das exportações manuais de relatórios, dossiês ou
+          backups locais iniciadas por você, seus dados só saem do dispositivo quando você
+          vincula expressamente um contador em <strong>Meu Contador</strong>, ficando
+          acessíveis somente ao profissional ativo.
+        </p>
+      </section>
+
+      <section id="revogacao-e-exclusao">
+        <h2>8. Revogação do consentimento, retenção e exclusão na nuvem</h2>
         <p>
           Os comprovantes e registros de despesas são mantidos localmente enquanto
           permanecerem no aplicativo. Recomendamos guardar os comprovantes originais por no
           mínimo 5 anos, conforme exigência da Receita Federal para comprovação de deduções
           no Imposto de Renda.
         </p>
-        <p>
-          Você pode excluir todos os dados armazenados permanentemente a qualquer momento
-          em <strong>Configurações &gt; Dados &gt; Apagar todos os dados</strong> (após
-          confirmação em duas etapas) ou ao desinstalar o aplicativo.
-        </p>
+        <ul>
+          <li>
+            <strong>Desconectar contador (revogação imediata):</strong> a qualquer momento em
+            <strong>Configurações &gt; Meu Contador</strong>, toque em
+            <strong>Desconectar contador</strong>. O acesso do contador na nuvem é revogado
+            imediatamente e a sincronização é interrompida, mantendo 100% das suas despesas,
+            comprovantes e dependentes salvos offline no dispositivo.
+          </li>
+          <li>
+            <strong>Excluir conta na nuvem:</strong> usuários autenticados ou vinculados
+            podem apagar definitivamente a conta na nuvem e todos os registros e
+            comprovantes sincronizados em <code>southamerica-east1</code> diretamente pelo
+            aplicativo em <strong>Configurações &gt; Dados &gt; Excluir conta na nuvem</strong>
+            (ou dentro de <strong>Meu Contador</strong>), mediante confirmação em duas etapas
+            e eventual reautenticação recente quando solicitada pelo provedor.
+          </li>
+          <li>
+            <strong>Apagar todos os dados:</strong> em
+            <strong>Configurações &gt; Dados &gt; Apagar todos os dados</strong> (após
+            confirmação em duas etapas), você remove permanentemente os dados do aparelho ou
+            desinstala o aplicativo. Quando você estiver vinculado a um contador, o
+            aplicativo esclarece as opções disponíveis para escolher entre excluir também os
+            dados e a conta na nuvem ou limpar apenas o armazenamento local após desconectar
+            e encerrar a sessão.
+          </li>
+        </ul>
       </section>
 
       <section id="direitos-lgpd">
-        <h2>6. Seus direitos (LGPD)</h2>
+        <h2>9. Seus direitos (LGPD)</h2>
         <p>Conforme a LGPD, você tem direito a:</p>
         <ul>
           <li>Acessar todos os seus dados armazenados</li>
           <li>Corrigir dados incompletos ou desatualizados</li>
-          <li>Excluir permanentemente seus dados a qualquer momento</li>
+          <li>Revogar o consentimento a qualquer momento (<strong>Desconectar contador</strong>)</li>
+          <li>
+            Excluir permanentemente seus dados locais e na nuvem
+            (<strong>Excluir conta na nuvem</strong> e <strong>Apagar todos os dados</strong>)
+          </li>
           <li>Exportar seus dados em formato portátil (backup local e relatórios)</li>
         </ul>
         <p>
-          Como os dados permanecem armazenados localmente no seu dispositivo, você exerce
-          esses direitos diretamente pelo aplicativo — inclusive pela opção "Apagar todos os
-          dados" nas Configurações — ou entrando em contato conosco pelo canal abaixo.
+          Você exerce esses direitos diretamente pelo aplicativo — inclusive pelas opções
+          “Desconectar contador”, “Excluir conta na nuvem” e “Apagar todos os dados” nas
+          Configurações — ou entrando em contato conosco pelo canal abaixo.
         </p>
       </section>
 
       <section id="seguranca">
-        <h2>7. Segurança</h2>
+        <h2>10. Segurança</h2>
         <p>
           A proteção dos seus dados conta com os mecanismos de segurança do seu dispositivo
           (senha, biometria e criptografia de disco) e com o bloqueio opcional do aplicativo
-          configurável em <strong>Configurações &gt; Segurança</strong>. Recomendamos manter
-          o dispositivo protegido e realizar cópias de segurança periódicas.
+          configurável em <strong>Configurações &gt; Segurança</strong>. Na sincronização
+          opcional em nuvem, todo o tráfego ocorre sob criptografia em trânsito (HTTPS/TLS)
+          e o armazenamento permanece isolado por usuário em
+          <code>southamerica-east1</code> (São Paulo, Brasil). Recomendamos manter o
+          dispositivo protegido e realizar cópias de segurança periódicas.
         </p>
       </section>
 
       <section id="alteracoes">
-        <h2>8. Alterações nesta política</h2>
+        <h2>11. Alterações nesta política</h2>
         <p>
           Esta política pode ser atualizada periodicamente. Alterações relevantes serão
           comunicadas por meio de atualizações do aplicativo e nesta página pública.
@@ -311,15 +388,15 @@
       </section>
 
       <section id="contato">
-        <h2>9. Contato (Suporte e Encarregado / DPO — LGPD)</h2>
+        <h2>12. Contato (Suporte e Encarregado / DPO — LGPD)</h2>
         <p>
           Para dúvidas sobre esta Política de Privacidade, suporte ou solicitações
           relacionadas aos seus direitos sob a LGPD, entre em contato pelo e-mail:
           <a href="mailto:suporte@deduzai.app">suporte@deduzai.app</a>.
         </p>
         <p>
-          Para perguntas frequentes e orientações de uso, visite também a nossa
-          <a href="support.html">Central de Suporte e FAQ</a>.
+          Para perguntas frequentes e guia de exclusão de conta na nuvem, visite também a
+          nossa <a href="support.html">Central de Suporte e FAQ</a>.
         </p>
       </section>
     </article>

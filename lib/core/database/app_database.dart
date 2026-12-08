@@ -1,19 +1,27 @@
 import 'dart:io';
 
+import 'package:deduzai/core/database/daos/accountant_link_dao.dart';
 import 'package:deduzai/core/database/daos/app_settings_dao.dart';
 import 'package:deduzai/core/database/daos/cnpj_preference_dao.dart';
 import 'package:deduzai/core/database/daos/dependents_dao.dart';
 import 'package:deduzai/core/database/daos/expense_dao.dart';
+import 'package:deduzai/core/database/daos/expense_review_dao.dart';
 import 'package:deduzai/core/database/daos/filter_favorite_dao.dart';
+import 'package:deduzai/core/database/daos/monthly_checkin_dao.dart';
 import 'package:deduzai/core/database/daos/receipt_dao.dart';
 import 'package:deduzai/core/database/daos/recurring_expense_dao.dart';
+import 'package:deduzai/core/database/daos/sync_outbox_dao.dart';
+import 'package:deduzai/core/database/tables/accountant_link_state_table.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
 import 'package:deduzai/core/database/tables/cnpj_preferences_table.dart';
 import 'package:deduzai/core/database/tables/dependents_table.dart';
+import 'package:deduzai/core/database/tables/expense_reviews_table.dart';
 import 'package:deduzai/core/database/tables/expenses_table.dart';
 import 'package:deduzai/core/database/tables/filter_favorites_table.dart';
+import 'package:deduzai/core/database/tables/monthly_checkins_table.dart';
 import 'package:deduzai/core/database/tables/receipts_table.dart';
 import 'package:deduzai/core/database/tables/recurring_expenses_table.dart';
+import 'package:deduzai/core/database/tables/sync_outbox_table.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
@@ -30,6 +38,10 @@ part 'app_database.g.dart';
     RecurringExpenses,
     FilterFavorites,
     Dependents,
+    MonthlyCheckins,
+    AccountantLinkState,
+    SyncOutbox,
+    ExpenseReviews,
   ],
   daos: [
     ExpenseDao,
@@ -39,6 +51,10 @@ part 'app_database.g.dart';
     RecurringExpenseDao,
     FilterFavoriteDao,
     DependentsDao,
+    MonthlyCheckinDao,
+    AccountantLinkDao,
+    SyncOutboxDao,
+    ExpenseReviewDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -47,10 +63,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createV14Indexes();
+    },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.addColumn(expenses, expenses.beneficiario);
@@ -113,8 +133,55 @@ class AppDatabase extends _$AppDatabase {
           'ON expenses(dependent_id)',
         );
       }
+      if (from < 13) {
+        if (!await _hasTable('monthly_checkins')) {
+          await m.createTable(monthlyCheckins);
+        }
+      }
+      if (from < 14) {
+        if (await _hasTable('receipts')) {
+          if (!await _hasColumn('receipts', 'sha256')) {
+            await m.addColumn(receipts, receipts.sha256);
+          }
+          if (!await _hasColumn('receipts', 'remote_storage_path')) {
+            await m.addColumn(receipts, receipts.remoteStoragePath);
+          }
+          if (!await _hasColumn('receipts', 'sync_state')) {
+            await m.addColumn(receipts, receipts.syncState);
+          }
+        }
+        if (!await _hasTable('accountant_link_state')) {
+          await m.createTable(accountantLinkState);
+        }
+        if (!await _hasTable('sync_outbox')) {
+          await m.createTable(syncOutbox);
+        }
+        if (!await _hasTable('expense_reviews')) {
+          await m.createTable(expenseReviews);
+        }
+        await _createV14Indexes();
+      }
     },
   );
+
+  Future<void> _createV14Indexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_sync_outbox_entity '
+      'ON sync_outbox(entity_type, entity_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_sync_outbox_status_retry '
+      'ON sync_outbox(status, next_retry_at, created_at)',
+    );
+  }
+
+  Future<bool> _hasTable(String table) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table)],
+    ).get();
+    return rows.isNotEmpty;
+  }
 
   Future<bool> _hasColumn(String table, String column) async {
     final rows = await customSelect('PRAGMA table_info($table)').get();

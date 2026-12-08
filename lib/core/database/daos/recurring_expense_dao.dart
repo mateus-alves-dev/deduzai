@@ -15,6 +15,12 @@ class RecurringExpenseDao extends DatabaseAccessor<AppDatabase>
             ..orderBy([(r) => OrderingTerm.asc(r.description)]))
           .watch();
 
+  Future<List<RecurringExpense>> getAll() =>
+      (select(recurringExpenses)
+            ..where((r) => r.deletedAt.isNull())
+            ..orderBy([(r) => OrderingTerm.asc(r.description)]))
+          .get();
+
   Stream<List<RecurringExpense>> watchDue(DateTime asOf) =>
       (select(recurringExpenses)
             ..where(

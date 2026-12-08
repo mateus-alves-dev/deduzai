@@ -220,3 +220,10 @@ cd ios && pod install && cd ..
 - [ ] Privacy disclosures and permission usage strings (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSFaceIDUsageDescription` in `ios/Runner/Info.plist`) match app behavior
 - [ ] `ios/Runner/PrivacyInfo.xcprivacy` and `ITSAppUsesNonExemptEncryption = false` verified
 - [ ] Release git tag created after merge to `main` (e.g. `git tag v1.0.0`)
+
+### Play Store Data Safety & Hybrid Firebase Compliance (`accountant-hybrid-sync`)
+- [ ] Google Play Console **Data Safety** answers match `docs/PLAY_STORE_DATA_SAFETY.md` (conditional cloud collection only when linked to an accountant, HTTPS/TLS encryption in transit to `southamerica-east1`, zero third-party ad/analytics sharing)
+- [ ] Google Play Console **Delete account URL** points to `https://deduzai.app/support.html#exclusao-conta-nuvem` (`docs/site/support.html`) and matches the in-app `Excluir conta na nuvem` flow
+- [ ] `ios/Runner/PrivacyInfo.xcprivacy` (`NSPrivacyTracking = false`, conditional `NSPrivacyCollectedDataTypes` entries) matches `docs/PLAY_STORE_DATA_SAFETY.md` and App Store Connect **App Privacy** declarations
+- [ ] `docs/site/privacy.html` and `docs/site/support.html` match `PrivacyPolicyScreen` (Firebase `southamerica-east1`, LGPD sensitive health data, `Controlador`/`Operador`, `Desconectar contador`, `Excluir conta na nuvem`)
+- [ ] Compliance audit test (`test/core/compliance/store_and_privacy_compliance_test.dart`) passes confirming zero external payment URLs, pricing tables, or upgrade CTAs in `lib/`

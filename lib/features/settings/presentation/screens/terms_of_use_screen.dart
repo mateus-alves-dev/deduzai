@@ -29,16 +29,44 @@ class TermsOfUseScreen extends StatelessWidget {
                 'para registro e acompanhamento de gastos que podem ser '
                 'dedutíveis na declaração anual do Imposto de Renda '
                 '(modelo completo). O aplicativo auxilia na categorização '
-                'e totalização das despesas ao longo do ano fiscal.',
+                'e totalização das despesas ao longo do ano fiscal e oferece '
+                'conexão opcional com seu contador de confiança.',
+            outline,
+          ),
+          _section(
+            'Vínculo opcional com contador e revisões',
+            'Por padrão, o DeduzAí funciona localmente no seu dispositivo '
+                'sem exigir criação de conta. Caso deseje, você pode '
+                'vincular sua área de trabalho a um contador em '
+                'Configurações > Meu Contador por código de convite ou QR '
+                'Code, mediante autenticação (Google, Iniciar sessão com a '
+                'Apple no iOS ou e-mail) e consentimento expresso da LGPD.\n\n'
+                'As marcações e orientações de revisão exibidas pelo '
+                'contador vinculado — como "Aprovado", "Precisa de ajuste", '
+                '"Aguardando revisão" e "Reenviado para revisão" — servem '
+                'exclusivamente como apoio organizacional e não substituem '
+                'a conferência documental nem a responsabilidade oficial do '
+                'contribuinte perante a Receita Federal.\n\n'
+                'O relacionamento profissional e contratual referente aos '
+                'serviços contábeis ocorre de forma independente entre '
+                'contribuinte e contador fora do aplicativo. O DeduzAí '
+                'atua de maneira neutra apenas como ponte técnica de '
+                'compartilhamento, sem exibir preços, cobranças, links de '
+                'pagamento externos ou ofertas comerciais dentro do '
+                'aplicativo móvel.\n\n'
+                'Você pode encerrar o vínculo a qualquer momento em '
+                '"Desconectar contador", mantendo seus dados offline no '
+                'aparelho, ou apagar definitivamente sua conta e registros '
+                'sincronizados em "Excluir conta na nuvem".',
             outline,
           ),
           _section(
             'Isenção de responsabilidade',
             'O DeduzAí não presta consultoria tributária, '
                 'contábil ou jurídica. As informações exibidas no '
-                'aplicativo (categorias, limites de dedução, dicas) são '
-                'de caráter informativo e não substituem o '
-                'acompanhamento de um profissional qualificado.\n\n'
+                'aplicativo (categorias, limites de dedução, dicas e '
+                'status de revisão) são de caráter informativo e não '
+                'substituem a apuração fiscal oficial.\n\n'
                 'O usuário é o único responsável pela veracidade e '
                 'precisão dos dados inseridos e pela correta declaração '
                 'junto à Receita Federal.',

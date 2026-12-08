@@ -1,8 +1,10 @@
+import 'package:deduzai/core/database/app_database.dart';
+import 'package:deduzai/core/database/daos/app_settings_dao.dart';
 import 'package:deduzai/core/database/providers/database_providers.dart';
 import 'package:deduzai/core/database/tables/app_settings_table.dart';
+import 'package:deduzai/features/accountant_sync/domain/sync_outbox_enqueuer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod/src/providers/future_provider.dart';
-import 'package:riverpod/src/providers/provider.dart';
+import 'package:flutter_riverpod/misc.dart';
 
 /// Provides the gross annual income in centavos for a given fiscal year.
 ///
@@ -33,11 +35,26 @@ class GrossIncomeUpdater {
   Future<void> update(int? incomeInCents) async {
     final dao = _ref.read(appSettingsDaoProvider);
     final key = AppSettingsKeys.grossAnnualIncome(_year);
-    if (incomeInCents == null) {
-      await dao.setValue(key, '');
+    final value = incomeInCents == null ? '' : incomeInCents.toString();
+    final attachedDb = _attachedDatabaseOrNull(dao);
+    if (attachedDb == null) {
+      await dao.setValue(key, value);
     } else {
-      await dao.setValue(key, incomeInCents.toString());
+      await attachedDb.transaction(() async {
+        await dao.setValue(key, value);
+        await _ref
+            .read(syncOutboxEnqueuerProvider)
+            .enqueueTaxProfileFromDao(dao);
+      });
     }
     _ref.invalidate(grossAnnualIncomeProvider(_year));
+  }
+
+  AppDatabase? _attachedDatabaseOrNull(AppSettingsDao dao) {
+    try {
+      return dao.attachedDatabase;
+    } on Object {
+      return null;
+    }
   }
 }
